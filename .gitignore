@@ -6,3 +6,6 @@ tsghb-quick-report/account.csv
 
 # 本機 Python 工具（uv 建的虛擬環境與驗證腳本）：不進版控、不部署
 .tool/
+
+# 填寫紀錄進度欄原型的參考截圖（正式系統畫面，有個案姓名與身分證字號開頭）：只留在本機，不進版控、不部署
+spec/flow_que/ref/

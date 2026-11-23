@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>通報者平台滿意度回饋 填寫紀錄（進度欄）— 精神醫療快速應變平台（後臺）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<!-- 正式系統的圖示是 Font Awesome 6（Free），跟截圖逐一比對過圖形與寬度 -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.2/css/all.min.css">
+<style>
+  /* 後臺「通報者平台滿意度回饋 填寫紀錄」的仿製畫面，尺寸照使用者提供的截圖（1920 寬的瀏覽器）量。
+     使用者要求的調整：表格欄位改成「填寫日期｜受測者｜進度｜操作」（拿掉分數、填寫者、訊息，新增進度）；
+     拿掉「已完成／未完成」分頁、「共照群組」下拉、「匯入紀錄」「匯出紀錄」按鈕。
+     「進度」照「全部案件」進度欄的樣子：上面一行狀態文字，下面一排圓點，一個步驟一個點。 */
+  :root {
+    --grey-0: #FFFFFF; --grey-50: #FAFAFA; --grey-100: #F0F0F0; --grey-200: #E0E0E0; --grey-400: #C4C4C4;
+    --grey-500: #9E9E9E; --grey-900: #333333;
+    --teal-300: #19AAD1; --teal-700: #0C6496; --red-300: #E54B4B;
+
+    /* 以下是截圖取色，設計 token 裡沒有 */
+    --brand: #0CB9E4;          /* Header、頁尾、實心按鈕、圖示、目前的分頁 */
+    --brand-dark: #01A7D2;     /* Header 目前所在的選單底色 */
+    --line: #C4C4C4;           /* 輸入框、按鈕、表格外框與列分隔線、分頁列底線 */
+    --line-pager: #DCDCDC;     /* 換頁鈕 */
+    --text-input: #555555;     /* 時間區間的日期文字 */
+
+    /* 進度：照「全部案件」進度欄的截圖取色 */
+    --step-done: #7BC235;      /* 全部填完：圓點與連線都是綠色 */
+    --step-doing: #FB9B2A;     /* 還沒填完：已填的步驟是橘色 */
+    --step-todo: #E0E0E0;      /* 還沒填的步驟 */
+
+    /* 截圖裡看不到的狀態，原型自訂 */
+    --teal-hover: #EAF7FB;
+    --nav-hover: rgba(255, 255, 255, .12);
+    --focus-ring: 0 0 0 2px rgba(12, 185, 228, .25);
+
+    --font-body: "Noto Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Microsoft JhengHei", sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    display: flex; flex-direction: column; min-height: 100vh; margin: 0;
+    background: var(--grey-50); font-family: var(--font-body); font-size: 14px; line-height: 1.5; color: var(--grey-900);
+  }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; }
+  [hidden] { display: none !important; }
+  .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+  /* ---------- Header ---------- */
+  .hd {
+    position: sticky; top: 0; z-index: 40; flex: none; display: flex; align-items: center; height: 60px; padding: 0 16px 0 20px;
+    background: var(--brand); box-shadow: 0 2px 8px rgba(0, 0, 0, .15); color: #fff;
+  }
+  /* 院徽圖檔左邊有一段白邊，所以左內距只留 2px，看起來的院徽才會在截圖的位置 */
+  .hd-logo {
+    flex: none; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 19px 0 2px; overflow: hidden;
+    border-radius: 100px; background: #fff; color: var(--teal-300); font-size: 12.5px; line-height: 15px; font-weight: 700; text-align: center;
+  }
+  .hd-logo img { width: auto; height: 32px; }
+  .hd-nav { display: flex; align-items: center; gap: 4px; margin-left: 20px; }
+  .hd-link {
+    display: flex; align-items: center; gap: 6.5px; height: 42px; padding: 0 12.5px; border-radius: 4px;
+    color: #fff; font-size: 20px; line-height: 1; white-space: nowrap; text-decoration: none;
+  }
+  .hd-link i { font-size: 18px; }   /* 圖示 18px、固定寬（fa-fw） */
+  .hd-link:hover { background: var(--nav-hover); }
+  .hd-link[aria-current="page"] { background: var(--brand-dark); }
+  .hd-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+  .hd-bell {
+    position: relative; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%;
+    background: #fff; color: var(--brand); font-size: 13px;
+  }
+  .hd-badge {
+    position: absolute; top: -4px; right: -2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+    background: var(--red-300); color: #fff; font-size: 11px; line-height: 16px; font-weight: 500;
+  }
+  .hd-user {
+    display: flex; align-items: center; height: 40px; padding: 0 15px 0 4px; border: 0; border-radius: 100px;
+    background: #fff; color: var(--brand); font-size: 14px; line-height: 20px; white-space: nowrap;
+  }
+  /* 預設頭像：灰色外圈與身體、藍色頭（截圖如此，Font Awesome 沒有這種雙色的，用 SVG 畫） */
+  .hd-avatar { flex: none; display: block; }
+  .hd-avatar .av-line { stroke: var(--grey-400); }
+  .hd-avatar .av-head { stroke: var(--brand); }
+  .hd-user-name { margin-left: 8px; }
+  .hd-user .fa-caret-down { margin-left: 18px; }
+  .hd-menu { display: none; place-items: center; width: 22px; height: 40px; padding: 0; border: 0; background: transparent; color: #fff; }
+  .hd a:focus-visible, .hd button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+  /* ---------- 版面 ---------- */
+  .pg { flex: 1 0 auto; width: 100%; max-width: 1520px; margin: 0 auto; padding: 0 16px 40px; }
+  .pg-title { margin: 22px 0 0; font-size: 24px; line-height: 36px; font-weight: 500; }
+
+  /* ---------- 篩選列（截圖原本還有「共照群組」下拉與「匯入紀錄」「匯出紀錄」，使用者要求拿掉） ----------
+     截圖在標題與篩選列之間還有「已完成／未完成」分頁，也整排拿掉了，篩選列直接接在標題下面 */
+  .filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-top: 16px; }
+  .filter { flex: 0 0 13%; min-width: 180px; }
+  .label { display: block; margin: 0 0 4px; font-size: 14px; line-height: 20px; font-weight: 500; }
+  .ctl {
+    display: block; width: 100%; height: 34px; padding: 0 9px; border: 1px solid var(--line); border-radius: 4px; outline: 0;
+    background: var(--grey-0); font-size: 14px; color: var(--grey-900);
+  }
+  .ctl::placeholder { color: var(--grey-500); opacity: 1; }
+  .ctl:focus-visible { border-color: var(--brand); box-shadow: var(--focus-ring); }
+  select.ctl {
+    -webkit-appearance: none; appearance: none; padding: 0 30px 0 8px; cursor: pointer;
+    background: var(--grey-0) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath d='M1.5 4l4.5 4.5L10.5 4' fill='none' stroke='%23333' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center;
+  }
+  .ctl-wrap { position: relative; }
+  .ctl-wrap .ctl { padding-right: 40px; }
+  .ctl-date { padding-left: 10px; color: var(--text-input); text-overflow: clip; cursor: default; }
+  .ctl-wrap .ctl-date { padding-right: 30px; }
+  .ctl-search::-webkit-search-cancel-button { display: none; }
+  .ctl-ico { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 30px; height: 34px; color: var(--grey-900); pointer-events: none; }
+  .ctl-ico-search { width: 32px; color: var(--brand); }
+  .ctl-ico-search::before { content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; border-left: 1px solid var(--line); }
+
+  .act:focus-visible, .pager-btn:focus-visible { outline: 2px solid var(--teal-700); outline-offset: 2px; }
+
+  /* ---------- 表格 ---------- */
+  .box { margin-top: 16px; border: 1px solid var(--line); border-radius: 4px; background: var(--grey-0); }
+  /* position: relative 不能拿掉：表頭裡的 .sr-only 是絕對定位，沒有它會跑出捲動框、在手機上把整頁撐寬 */
+  .tbl-scroll { position: relative; overflow-x: auto; padding: 0 16px 12px; }
+  /* 最小寬 680：「進度」欄才放得下 230 寬的圓點列（再窄就改成卡片，見最下面） */
+  .tbl { width: 100%; min-width: 680px; table-layout: fixed; border-collapse: collapse; }
+  /* 欄寬：填寫日期、受測者的位置跟截圖一樣；拿掉的填寫者、分數、訊息三欄的寬度都給「進度」 */
+  .tbl .c-date { width: 27.92%; }
+  .tbl .c-subject { width: 18.16%; }
+  .tbl .c-act { width: 120px; }
+  .tbl th, .tbl td { padding: 16px 8px; border-bottom: 1px solid var(--line); line-height: 20px; text-align: left; vertical-align: middle; }
+  .tbl th { font-weight: 400; color: var(--grey-500); white-space: nowrap; }
+  .tbl td.col-act { padding: 16px 4px 16px 0; }
+  .acts { display: flex; justify-content: flex-end; gap: 6px; }
+  .act {
+    flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px;
+    background: transparent; color: var(--brand); font-size: 13px;
+  }
+  .act:hover { background: var(--teal-hover); }
+  .tbl td.tbl-empty { padding: 40px 8px; text-align: center; color: var(--grey-500); }
+
+  /* ---------- 進度（新增）：照「全部案件」的進度欄 ----------
+     上面一行：全部填完寫「已完成」，否則寫「尚未填寫 下一個步驟」。
+     下面一排圓點：寬度固定 230、圓點 24、連線 4，圓點平均分布（步驟數不同也一樣寬）。
+     全部填完是綠色；還沒填完時，已填的步驟（含通往下一步的那段連線）是橘色，其餘灰色。 */
+  .prog { --prog-color: var(--step-doing); }
+  .prog.is-complete { --prog-color: var(--step-done); }
+  .prog-label { margin: 0; line-height: 20px; }
+  .prog-steps { display: flex; width: 230px; height: 24px; margin: 8px 0 0; padding: 0; list-style: none; }
+  .prog-steps li { display: flex; align-items: center; }
+  .prog-steps li + li { flex: 1 1 0; }   /* 第二點起，每一格是「前一段連線＋圓點」，平均分掉剩下的寬度 */
+  .prog-steps li + li::before { content: ""; flex: 1; height: 4px; background: var(--step-todo); }
+  .prog-dot { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--step-todo); }
+  .prog-steps .is-done .prog-dot, .prog-steps .is-done + li::before { background: var(--prog-color); }
+
+  /* ---------- 換頁 ---------- */
+  .pager {
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px;
+    padding: 12px; border-top: 1px solid var(--line); font-size: 16px; line-height: 22px; color: var(--grey-500);
+  }
+  .pager-size { display: flex; align-items: center; white-space: nowrap; }
+  .pager-size .ctl { width: 62px; padding: 0 22px 0 12px; background-position: right 3px center; }
+  .pager-nav { display: flex; }
+  .pager-btn {
+    display: grid; place-items: center; width: 40px; height: 34px; padding: 0; border: 1px solid var(--line-pager);
+    background: var(--grey-0); color: var(--brand); font-size: 14px; line-height: 1;
+  }
+  .pager-btn + .pager-btn { margin-left: -1px; }
+  .pager-btn:first-child { border-radius: 4px 0 0 4px; }
+  .pager-btn:last-child { border-radius: 0 4px 4px 0; }
+  .pager-btn[aria-current="page"] { position: relative; border-color: var(--brand); background: var(--brand); color: #fff; font-weight: 500; }
+  .pager-info { margin: 0; text-align: right; white-space: nowrap; }
+  .pager-info b { font-weight: 400; color: var(--brand); }
+
+  /* ---------- 頁尾 ---------- */
+  .ft {
+    flex: none; display: flex; justify-content: space-between; gap: 8px 24px; padding: 19px 64px 14px 48px;
+    background: var(--brand); color: #fff; font-size: 14px; line-height: 20px; font-weight: 500;
+  }
+
+  /* ---------- 較窄的螢幕（截圖只有 1920 寬，以下是原型自己排的） ---------- */
+  /* 主選單放不下時只留通知與選單鈕（正式系統在 1536 寬就是這樣，見 spec/tsghb_commend） */
+  @media (max-width: 1839px) {
+    .hd-nav, .hd-user { display: none; }
+    .hd-menu { display: grid; }
+    .hd-tools { gap: 17px; }
+  }
+  @media (max-width: 760px) {
+    .hd { padding: 0 16px 0 12px; }
+    .hd-tools { gap: 14px; }
+    .pg { padding: 0 12px 32px; }
+    .pg-title { margin-top: 16px; font-size: 20px; line-height: 30px; }
+    .filter { flex-basis: 100%; }
+    /* 筆數與頁數放得下就同一行，放不下就各一行；換頁鈕一律在最下面置中 */
+    .pager { display: flex; flex-wrap: wrap; justify-content: space-between; font-size: 14px; }
+    .pager-nav { order: 1; flex: 1 1 100%; justify-content: center; }
+    .ft { flex-direction: column; padding: 14px 16px; }
+
+    /* 表格改成一筆一張卡片：左邊受測者、下面一行填寫日期，右邊按鈕；最下面進度。不必左右滑就看得到進度 */
+    .tbl-scroll { padding-bottom: 0; }
+    .tbl { min-width: 0; }
+    .tbl colgroup, .tbl thead { display: none; }
+    .tbl, .tbl tbody, .tbl td { display: block; }
+    .tbl tbody tr {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px;
+      padding: 14px 0; border-bottom: 1px solid var(--line);
+    }
+    .tbl tbody tr:last-child { border-bottom: 0; }
+    .tbl td, .tbl td.col-act { padding: 0; border: 0; }
+    .tbl td:nth-child(1) { grid-area: 2 / 1; font-size: 13px; color: var(--grey-500); }
+    .tbl td:nth-child(2) { grid-area: 1 / 1; font-weight: 500; }
+    .tbl td:nth-child(3) { grid-area: 3 / 1 / 4 / 3; margin-top: 8px; }
+    .tbl td:nth-child(4) { grid-area: 1 / 2 / 3 / 3; }
+    .tbl td.tbl-empty { grid-area: 1 / 1 / 2 / 3; padding: 32px 0; font-size: 14px; color: var(--grey-500); }
+  }
+</style>
+</head>
+<body>
+
+<!-- Header：主選單、通知、使用者選單都是既有功能，原型只放外觀，沒有動作 -->
+<header class="hd">
+  <div class="hd-logo">
+    <img src="./assets/img/logo-tsghb.png" alt="三軍總醫院北投分院">
+    <span>精神醫療<br>快速應變平台</span>
+  </div>
+  <nav class="hd-nav" aria-label="主選單">
+    <a class="hd-link" href="#" aria-current="page"><i class="fa-solid fa-fw fa-id-card" aria-hidden="true"></i>我的案件</a>
+    <a class="hd-link" href="#"><i class="fa-solid fa-fw fa-building" aria-hidden="true"></i>機構案件</a>
+    <a class="hd-link" href="#"><i class="fa-solid fa-fw fa-list-ul" aria-hidden="true"></i>全部案件</a>
+    <a class="hd-link" href="#"><i class="fa-solid fa-fw fa-hospital-user" aria-hidden="true"></i>優化計畫案件</a>
+    <a class="hd-link" href="#"><i class="fa-solid fa-fw fa-magnifying-glass" aria-hidden="true"></i>案件查詢/新增通報</a>
+    <a class="hd-link" href="#"><i class="fa-solid fa-fw fa-hospital" aria-hidden="true"></i>機構管理</a>
+    <a class="hd-link" href="#"><i class="fa-solid fa-fw fa-people-group" aria-hidden="true"></i>平台使用者列表</a>
+    <a class="hd-link" href="#"><i class="fa-solid fa-fw fa-chart-line" aria-hidden="true"></i>管理儀錶板</a>
+    <a class="hd-link" href="#"><i class="fa-solid fa-fw fa-file-export" aria-hidden="true"></i>報表匯出</a>
+  </nav>
+  <div class="hd-tools">
+    <button type="button" class="hd-bell" aria-label="通知（5 則未讀）">
+      <i class="fa-solid fa-bell" aria-hidden="true"></i><span class="hd-badge" aria-hidden="true">5</span>
+    </button>
+    <button type="button" class="hd-user" aria-label="使用者選單：AI Agent">
+      <svg class="hd-avatar" width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <defs><clipPath id="avatar-clip"><circle cx="16" cy="16" r="14.75"/></clipPath></defs>
+        <ellipse class="av-line" cx="16" cy="25" rx="9.5" ry="5.25" stroke-width="2" clip-path="url(#avatar-clip)"/>
+        <circle class="av-line" cx="16" cy="16" r="14.75" stroke-width="2.5"/>
+        <circle class="av-head" cx="16" cy="11.5" r="5" stroke-width="2"/>
+      </svg><span class="hd-user-name">AI Agent</span><i class="fa-solid fa-caret-down" aria-hidden="true"></i>
+    </button>
+    <button type="button" class="hd-menu" aria-label="選單">
+      <svg width="22" height="19" viewBox="0 0 22 19" fill="currentColor" aria-hidden="true"><rect width="22" height="3" rx="1.5"/><rect y="8" width="22" height="3" rx="1.5"/><rect y="16" width="22" height="3" rx="1.5"/></svg>
+    </button>
+  </div>
+</header>
+
+<main class="pg">
+  <h1 class="pg-title">通報者平台滿意度回饋 填寫紀錄</h1>
+
+  <!-- 截圖在標題下面還有「已完成」「未完成 (n)」分頁，使用者要求整排拿掉：
+       已填完、沒填完的紀錄列在同一個列表，看「進度」就知道填到哪 -->
+
+  <!-- 篩選：截圖原本還有「共照群組」下拉與「匯入紀錄」「匯出紀錄」，使用者要求拿掉。
+       只有搜尋受測者有作用，時間區間只放外觀 -->
+  <div class="filters">
+    <div class="filter">
+      <label class="label" for="f-range">時間區間</label>
+      <div class="ctl-wrap">
+        <input class="ctl ctl-date" id="f-range" type="text" value="2026/11/01 - 2026/11/30" readonly>
+        <span class="ctl-ico" aria-hidden="true"><i class="fa-solid fa-calendar-days"></i></span>
+      </div>
+    </div>
+    <div class="filter">
+      <div class="ctl-wrap">
+        <!-- 原本是「受測者 / 填寫者」，表格拿掉填寫者後改成只搜尋受測者（待確認） -->
+        <input class="ctl ctl-search" id="f-q" type="search" placeholder="受測者" aria-label="搜尋受測者" autocomplete="off">
+        <span class="ctl-ico ctl-ico-search" aria-hidden="true"><i class="fa-solid fa-magnifying-glass"></i></span>
+      </div>
+    </div>
+  </div>
+
+  <section class="box" aria-label="填寫紀錄">
+    <div class="tbl-scroll">
+      <table class="tbl">
+        <colgroup><col class="c-date"><col class="c-subject"><col><col class="c-act"></colgroup>
+        <thead>
+          <tr>
+            <th scope="col">填寫日期</th>
+            <th scope="col">受測者</th>
+            <th scope="col">進度</th>
+            <th scope="col"><span class="sr-only">操作</span></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <!-- 換頁：資料都在第一頁，只放外觀 -->
+    <div class="pager">
+      <label class="pager-size">顯示資料筆數：
+        <select class="ctl">
+          <option>10</option>
+          <option>20</option>
+          <option>50</option>
+        </select>
+      </label>
+      <nav class="pager-nav" aria-label="換頁">
+        <button type="button" class="pager-btn" aria-label="上一頁" disabled>
+          <svg width="7" height="12" viewBox="0 0 7 12" fill="none" aria-hidden="true"><path d="M6 1L1 6l5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" class="pager-btn" aria-current="page">1</button>
+        <button type="button" class="pager-btn" aria-label="下一頁" disabled>
+          <svg width="7" height="12" viewBox="0 0 7 12" fill="none" aria-hidden="true"><path d="M1 1l5 5-5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </nav>
+      <p class="pager-info" aria-live="polite">第 <b>1</b> / <b>1</b> 頁，共 <b id="total">0</b> 筆資料</p>
+    </div>
+  </section>
+</main>
+
+<footer class="ft">
+  <span>本網站採用 reCAPTCHA 保護機制 - 隱私權 &amp; 條款</span>
+  <span>隱私權聲明及服務條款</span>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  /* 流程問卷的步驟（虛構，正式步驟確定後換掉）。
+     進度條寬度固定、圓點平均分布，步驟數改了不用改 CSS。 */
+  const STEPS = ['基本資料', '通報流程', '平台操作', '回覆時效', '整體滿意度', '意見與建議'];
+
+  /* 填寫紀錄（虛構資料，repo 是公開的），照填寫日期新到舊排，畫面就照這個順序列。
+     done＝照順序已填完的步驟數；等於步驟總數就是「已完成」。
+     已填完、沒填完的紀錄列在同一個列表（「已完成／未完成」分頁已拿掉），看「進度」就知道填到哪。 */
+  const RECORDS = [
+    { date: '2026/11/22', subject: '陳建宏', done: 1 },
+    { date: '2026/11/21', subject: '黃淑芬', done: 3 },
+    { date: '2026/11/20', subject: '王小美', done: 6 },
+    { date: '2026/11/19', subject: '林志豪', done: 6 },
+    { date: '2026/11/19', subject: '張雅婷', done: 6 },
+    { date: '2026/11/18', subject: '李俊傑', done: 5 },
+    { date: '2026/11/17', subject: '吳佩珊', done: 2 }
+  ];
+
+  const isComplete = (r) => r.done >= STEPS.length;
+
+  const tbody = document.getElementById('rows');
+  const total = document.getElementById('total');
+  const search = document.getElementById('f-q');
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  /* 進度：狀態文字＋圓點。圓點對螢幕報讀軟體隱藏，改由文字後面的說明讀出已填幾項 */
+  function progress(r) {
+    const complete = isComplete(r);
+    const wrap = el('div', complete ? 'prog is-complete' : 'prog');
+    const label = el('p', 'prog-label', complete ? '已完成' : '尚未填寫 ' + STEPS[r.done]);
+    if (!complete) label.appendChild(el('span', 'sr-only', '（已填寫 ' + r.done + '／' + STEPS.length + ' 項）'));
+    const list = el('ol', 'prog-steps');
+    list.setAttribute('aria-hidden', 'true');
+    STEPS.forEach((name, i) => {
+      const done = i < r.done;
+      const li = el('li', done ? 'is-done' : '');
+      const dot = el('span', 'prog-dot');
+      dot.title = name + (done ? '（已填寫）' : '（尚未填寫）');
+      li.appendChild(dot);
+      list.appendChild(li);
+    });
+    wrap.append(label, list);
+    return wrap;
+  }
+
+  /* 列上的按鈕：照截圖的檢視／編輯／個案資料／更多，只放外觀 */
+  const ACTIONS = [['fa-eye', '檢視'], ['fa-pen-to-square', '編輯'], ['fa-id-card', '個案資料'], ['fa-ellipsis', '更多']];
+
+  function row(r) {
+    const tr = el('tr');
+    tr.appendChild(el('td', '', r.date));
+    tr.appendChild(el('td', '', r.subject));
+    const tdProg = el('td');
+    tdProg.appendChild(progress(r));
+    tr.appendChild(tdProg);
+    const tdAct = el('td', 'col-act');
+    const acts = el('div', 'acts');
+    ACTIONS.forEach(([icon, name]) => {
+      const b = el('button', 'act');
+      b.type = 'button';
+      b.setAttribute('aria-label', name + '：' + r.subject);
+      const i = el('i', 'fa-solid ' + icon);
+      i.setAttribute('aria-hidden', 'true');
+      b.appendChild(i);
+      acts.appendChild(b);
+    });
+    tdAct.appendChild(acts);
+    tr.appendChild(tdAct);
+    return tr;
+  }
+
+  /* 搜尋只比對受測者姓名（包含就算），打字就篩選 */
+  function render() {
+    const kw = search.value.trim();
+    const list = RECORDS.filter((r) => !kw || r.subject.includes(kw));
+    total.textContent = list.length;
+    tbody.textContent = '';
+    if (!list.length) {
+      const tr = el('tr');
+      const td = el('td', 'tbl-empty', kw ? '查無符合「' + kw + '」的受測者' : '目前沒有資料');
+      td.colSpan = 4;
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+    list.forEach((r) => tbody.appendChild(row(r)));
+  }
+
+  search.addEventListener('input', render);
+
+  /* 只放外觀的連結：不跳到頁首 */
+  document.querySelectorAll('.hd-link').forEach((a) => a.addEventListener('click', (e) => e.preventDefault()));
+
+  render();
+})();
+</script>
+</body>
+</html>

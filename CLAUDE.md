@@ -17,7 +17,7 @@ push 到 `main` 後由 GitHub Actions 原樣部署到 GitHub Pages，**沒有任
 
 | 資料夾 | 客戶 | 內容 | 技術 | 詳細文件 |
 | --- | --- | --- | --- | --- |
-| `tsghb-dashboard/` | 三總北投 | 精神健康個案通報管理儀表板，`v1/`–`v8/` 各版並存；入口 `index.html` 自動轉址到最新版；`release-note/` 為 V2 以後的版本說明；`db_desc/` 為資料庫規劃（DBML＋規格頁） | 單檔 HTML + D3 / topojson（CDN） | — |
+| `tsghb-dashboard/` | 三總北投 | 精神健康個案通報管理儀表板，`v1/`–`v8/` 各版並存；入口 `index.html` 自動轉址到最新版；`release-note/` 為 V2 以後的版本說明；`db_desc/` 為資料庫規劃（DBML＋規格頁） | 單檔 HTML + D3 / topojson（CDN） | [CLAUDE.md](tsghb-dashboard/CLAUDE.md) |
 | `tsghb-landing-page/` | 三總北投 | 各角色登入後的入口頁，一個角色一個子資料夾（`doctor/`、`orgMag/`），共用 `assets/`，另附規格下載 zip | dc-runtime + React | [CLAUDE.md](tsghb-landing-page/CLAUDE.md)、各角色資料夾內 CLAUDE.md |
 | `tsghb-quick-report/` | 三總北投 | 快速通報頁面（無追蹤需求的網絡通報前臺）：選通報類型 → 登入 → 比對身分證字號 → 新增個案 → 填寫表單，五個畫面都在同一份 `index.html`、用網址 `#` 切換；設計稿與流程在 `design/` | dc-runtime + React | [CLAUDE.md](tsghb-quick-report/CLAUDE.md) |
 | `tsghb-doctor-landing-page/` | 三總北投 | **舊版**醫師入口頁，僅保留對照，**不要再改**（改 `tsghb-landing-page/doctor/`） | dc-runtime + React | [CLAUDE.md](tsghb-doctor-landing-page/CLAUDE.md) |
@@ -26,6 +26,7 @@ push 到 `main` 後由 GitHub Actions 原樣部署到 GitHub Pages，**沒有任
 | `tsghb-ppt/` | 三總北投 | 平台網頁版簡報，圖片在 `assets/` | 單檔 HTML | — |
 | `spec/tsghb_doctor_sub/` | 三總北投 | 醫師次專科欄位：帳號資料新增「次專科」多選下拉與市話分機，通報前臺的編輯帳號（`front/`）與後臺的基本資料（`back/`）各一頁、共用 `assets/form.css`／`form.js`；入口 `index.html` 是切換瀏覽頁（iframe 切前後臺與電腦／手機寬度）；設計稿在 `design/` | HTML + 共用 CSS／JS | [CLAUDE.md](spec/tsghb_doctor_sub/CLAUDE.md) |
 | `spec/tsghb_commend/` | 三總北投 | 個案備註：`back/` 照正式系統截圖仿製後臺個案頁（個案資料卡＋通報史及處遇歷程），下方分頁最右側新增「備註」（檢視／新增／編輯／移除，存 sessionStorage；列表只顯示備註內容／備註人／最後更新時間，內容的換行在列表顯示成空白（照正式系統），點整列等於檢視，只能編輯／移除自己建立的（前後臺都一樣）；檢視另有備註時間，換行照原樣顯示；新增／編輯的對話框照正式系統的「個案追蹤紀錄」，只留內容、備註時間），`back/#note` 直接開備註；`front/` 是照截圖仿製的通報前臺「緊急醫療通報」頁，個案資料卡多了「查看個案備註」（對話框：新增、檢視、編輯、移除，跟後臺同一份 sessionStorage 資料；備註程式前後臺各一份，改規則要兩邊一起改）；入口 `index.html` 是切換瀏覽頁（iframe 切前後臺與電腦／手機寬度，舊網址 `#note` 轉到後臺備註），前後臺有改要換它的 `?v=`。參考截圖含個資，不進 repo，畫面資料一律虛構 | 單檔 HTML（前後臺各一份，共用院徽） | [CLAUDE.md](spec/tsghb_commend/CLAUDE.md) |
+| `spec/flow_que/` | 三總北投 | 填寫紀錄「進度」欄：照截圖仿製後臺「通報者平台滿意度回饋 填寫紀錄」，表格改成填寫日期／受測者／進度／操作（拿掉分數、填寫者、訊息），進度照「全部案件」的進度欄：一步一個圓點，沒填完時已填的步驟橘色、標「尚未填寫 下一步」，全部填完綠色「已完成」；另外拿掉已完成／未完成分頁（全部列在同一個列表）、共照群組下拉、匯入／匯出紀錄。可搜尋受測者；≤760px 表格改卡片。參考截圖在 `ref/`（含個資，已列入 `.gitignore`），畫面資料一律虛構 | 單檔 HTML + Font Awesome 6（CDN） | [CLAUDE.md](spec/flow_que/CLAUDE.md) |
 | `spec/nhri_ms/` | 國衛院 | 肌少症評估量表（AWGS 2025），`write/` 填寫頁、`result/` 結果頁 | dc-runtime + React | [CLAUDE.md](spec/nhri_ms/CLAUDE.md) |
 | `spec/nhri_elearing_room/` | 國衛院 | ICOPE 學習小教室 | 單檔 HTML | — |
 | `spec/nhri_elearing/` | 國衛院 | ICOPE 衛教推播邏輯一覽（給 PM 對照） | 單檔 HTML | — |
@@ -82,64 +83,10 @@ push 到 `main` 後由 GitHub Actions 原樣部署到 GitHub Pages，**沒有任
 ## 3. 目前狀況（2026-11-05）
 
 - **`tsghb-dashboard` 最新版是 `v8/`**（以 v7 為基礎，指揮儀表板新增「平台使用率」子頁籤）。
-  入口轉址頁 `LATEST = 8`，canonical、`<noscript>`、手動連結都指向 `v8/`。
-- v8 的修改：`#command` 子頁籤列多一顆 `data-command-view="usage"`、`#commandClosureView` 之後新增 `#commandUsageView`，
-  以及檔尾的 `<style id="v8-platform-usage">`／`<script id="v8-platform-usage-behavior">`；v7 以下的說明對 v8 仍然適用。
-  - 平台使用率＝帳號建立後曾登入過的帳號數 ÷ 平台總帳號數（從未登入的帳號算在分母），統計至 2026/09/25、不受日期篩選影響。
-    左側圓環是全平台、右側是七大網絡＋醫療機構共 8 個單位（使用率高到低）；數字由腳本裡的 `USAGE_UNITS`（模擬資料）算出，單位分類待確認。
-  - 版面直接套用「結案率」的 `closure-v74-*` class，各層字級與各尺寸排版自動生效；只補了舊層以 `#commandClosureView` 指名的容器規則，
-    並把清單列數改由 `--usage-rows` 決定（結案率各層都寫死 4 列）。≤899px 每列改為兩行（單位＋使用率／長條），結案率維持 v7。
-  - 一併修正：結案率圓環中間的數字字級改依圓環寬度（`container-type:inline-size` ＋ `19cqi`），v7 在 ≥1200px 時數字比內圈寬。
-    除了指揮儀表板的結案率與新頁籤，其餘各頁與 v7 逐一比對過版面相同（手機版同期比較因子頁籤換成兩行，整頁下移 42px）。
-- v7 的修改只有檔尾的 `<style id="v7-filter-text">`（與 `<title>`、版本註記），v6 以下的說明對 v7 仍然適用。
-  - 範圍：時間篩選（日期欄位、套用、本日／本月／本季／本年度）、通報類別（含「通報類別分析」標籤）、指揮儀表板同期比較的比較方式與選擇月份、
-    熱點地圖彈窗的初評風險、成效個案明細彈窗的狀態鈕。主選單與各頁子頁籤不算過濾器，沒有動。
-  - 字級集中在 `:root` 的 `--v7-filter-btn`／`-input`／`-label`／`-cap`／`--v7-geo-btn`：≥1200px 按鈕為 `clamp(15px,1.05vw,16px)`，
-    900–1199px 與 ≤899px 為 15px；≤899px 的日期欄位維持 16px（iOS 聚焦防縮放）。
-    頁面上的按鈕高度不變（兩個彈窗的按鈕沒有固定高，會高 3–5px）；桌機版面除了過濾器內部，其餘元素的位置與尺寸都和 v6 逐一比對過相同。
-  - 權重：選擇器以 `html body .dashboard .page.active:is(頁面 id)` 再接過濾器容器的 id（如 `#riskTimeFilter`、`#reporterTypeFilter`）起頭，
-    才壓得過舊層最高的 (2,4,0)＋`!important`；兩個彈窗在 `.dashboard` 外，改用 `html body #彈窗 #容器`。新增過濾器時要把容器 id 加進對應清單。
-  - 一併修正：681–899px 時風險、醫療機構端、SNQ 三頁的通報類別外框（32px）比按鈕（40px）矮，按鈕凸出 8px；
-    ≤599px 同期比較的三顆比較方式鈕改為可換行（320px 時「其他月份比較」換到第二列撐滿）。
-  - 熱點地圖工具列在 >820px 是固定高度、換行會被切掉；初評風險鈕放到 14px 後在 821–1920px 仍維持一列（最窄是側欄出現的 985px）。
-- v6（以 v5 為基礎的手機 RWD 版：≤899px 主選單改黏頂下拉、第二層頁籤換行、長條圖改橫向、
-  指揮板流程卡片改直式、熱點地圖改直式畫布並支援觸控手勢；醫療機構端「優化計畫無法收案」與 AI「預測吻合程度」的可點擊提示改為按鈕，桌機同步）。
-- v6 的修改：主選單後的 `.v6-nav-select` 容器、兩張可點擊卡片裡的 `.v6-open-hint`、檔尾 `<style id="v6-mobile-nav-select">`／`<style id="v6-mobile-rwd">`
-  與各自的 `-behavior` 腳本，以及地圖模組內標註 `v6` 的程式（`geoCanvasBox()`：≤899px 畫布高度依地圖框比例、`translateExtent`、觸控雙擊放大、旋轉時重畫）。
-  - 主選單下拉：選項由 `.tabs` 內的按鈕自動產生，切頁一律觸發對應 `.tab` 的 click；新增的控制項**不可帶 `tab` class**，否則會被 `querySelectorAll('.tab')` 當成頁籤。
-  - 長條圖橫向：各圖表只寫行內 `height:%`，由 `v6-mobile-rwd-behavior` 同步成 CSS 變數 `--v6-bar`（MutationObserver 監看 `#basic`、`#reporter`）；
-    新增直條圖時要把長條元素加進腳本的 `BAR_SELECTOR`，否則手機上長條寬度會是 0。
-  - ≤899px 的規則一律以 `html body .dashboard #頁面.page …` 起頭，才壓得過舊層的 `.dashboard .page:is(#…) :is(.…)`＋`!important`。
-  - `<style id="v6-mobile-dialogs">`：熱點地圖彈窗改為標題固定、`.geo-body` 捲動；地圖未放大時單指觸控不交給 d3（`geoZoomBehavior.filter`）好讓手指捲動彈窗。
-    注意 `v84-responsive-release` 在 ≤1199px 用 `[class*="-shell"]` 把頁面內所有 *-shell 的 max-height 清成 none，會波及放在頁面裡的彈窗外框；新彈窗的外框避免用 `-shell` 結尾，或比照補回。
-- v5（以 v4 為基礎）：區域分布圖點位加大並合併同址通報、字級以 1920×1080 為基準放大、
-  模擬資料補到 2026/09/25、SNQ 結案後轉介比例點擊開 dialog 看門診／居家／住院、
-  醫療機構端無法收案原因表收成右側卡片 + dialog、指揮儀表板同期比較改為比較案件處理效率指標並可依通報類別篩選。
-- v5 的修改都集中在檔尾的 `<style id="v5-…">` 區塊（字級層 `v5-typography-1920` 只在 ≥1200px 生效，以 125% 縮放的 1536px 視窗為主要驗證尺寸）與地圖、SNQ 的 JS；
-  模擬資料的「今天」是 2026-09-25，本年度總數仍為 420 件（只更新了 9 月的本月／本季／本日數字）。
-- `tsghb-dashboard/release-note/` 記錄 V2 以後各版差異與點選路徑。
-- **發佈新版（v8…）時要一起做**：更新版本說明頁、在根目錄總覽頁儀表板卡片加版本 chip、
-  更新轉址頁的 `LATEST` / canonical / `<noscript>` / 手動連結。
-- `tsghb-dashboard/test_data.json` 為測試資料，目前沒有頁面引用。
-- `tsghb-dashboard/real-data/20261103/` 是給客戶參考的**真實資料版**（以 v7 為基礎），**只保留緊急醫療**（優化計畫、HIS 資料進來後才補回）：
-  主選單只剩基本資料／風險／效率／通報者／指揮儀表板，成效、AI、醫療機構端、SNQ 四頁與指揮板「同期比較」連同專屬 JS 都已刪除。
-  畫面數字全部由同資料夾的 `data.json`（`{"emg":[...]}`，一筆緊急醫療通報一個物件，可帶註解）即時計算，原型的模擬資料 JS 已移除；
-  欄位、代碼對照（其中網絡代碼、初評風險取 CTRS 等仍待確認）與指標算法見其 [CLAUDE.md](tsghb-dashboard/real-data/20261103/CLAUDE.md)。
-  目前 `data.json` 是使用者提供的 14 筆資料，由使用者自行 commit 推上（`726145f`）；之後換資料要不要 push 由使用者決定（repo 公開）。
-  先前的 420 筆虛構範例資料留在 commit `b300075`。
+  版本沿革、頁面結構、疊層 CSS 的權重寫法、各版補丁的注意事項、發佈新版的檢查清單、真實資料版、`kpi/`／`db_desc/`、本機驗證方式都在
+  [tsghb-dashboard/CLAUDE.md](tsghb-dashboard/CLAUDE.md)，**改儀表板前先讀它**。
+- `tsghb-dashboard/real-data/20261103/data.json` 目前是使用者提供的 14 筆資料（使用者自行 commit 的 `726145f`）；repo 公開，之後換資料要不要 push 由使用者決定。
 - **`tsghb-dashboard/kpi/` 整個資料夾不進版控、不部署**（已列入根目錄 `.gitignore`），內容只存在使用者本機；不要 `git add -f` 加回來。
-- `tsghb-dashboard/kpi/kpi.csv` 是依 v6 實際畫面整理的各分頁指標清單（150–153 是 v8 新增的平台使用率；UTF-8 含 BOM、CRLF，供 Excel 直接開啟），
-  欄位為項次、主分頁、次分頁、指標名稱、圖表種類、重複項次、計算公式、是否依賴HIS資料。儀表板增刪指標時要同步更新。
-  - 「重複項次」填同一指標在前面出現過的項次（多個以 `;` 分隔），目前只留要跟客戶討論的幾項，由使用者維護。
-  - 「計算公式」以客戶的原始指標清單（`kpi/original_list.xlsx`，使用者自行放入）為準，清單沒有的才依儀表板上的定義補；
-    句尾的【原清單無】表示儀表板有、原清單沒有，【差異】表示兩邊定義或呈現不一致，都是要跟客戶確認的項目。
-  - 「是否依賴HIS資料」不依賴就留空，依賴才寫需要哪些 HIS 資料。
-- `tsghb-dashboard/db_desc/` 是把 v6 儀表板落地成 PostgreSQL 的資料庫規劃：`pgsql.dbml`（資料表定義，以它為準）與 `index.html`（規格頁，頁首有下載 DBML 的按鈕）。
-  - 資料來源是通報平台 API 與醫院 HIS API；表名前綴 `pf_` 平台、`his_` HIS、`ref_` 代碼與設定、`mart_` 衍生表、`sync_` 同步紀錄。
-  - **字串欄位一律 `text`**（使用者指定），不用 `varchar(n)` 也不用 enum；代碼型欄位的允許值寫在欄位 note。
-  - `index.html` 第 4 節的資料表明細是依 DBML 產生後貼入的靜態 HTML：改 DBML 時該節、頁首的表數／欄位數、第 5 節的指標對應要一起改。
-    第 5 節的「項次」對應 `kpi/kpi.csv`，1–149 要全部涵蓋（150–153 平台使用率是 v8 才有，規格頁尚未納入，也還沒有帳號／登入紀錄的資料表）。
-  - 規格頁只依 v6 畫面寫，不引用客戶原始清單的內容（`kpi/` 不進版控）；兩邊 API 的實際欄位尚未核對，待確認事項列在第 9 節。
 - **`tsghb-quick-report/account.csv` 不進版控、不部署**（已列入根目錄 `.gitignore`）：它是快速通報原型的登入方式與 seed 個案清單，
   內容與該頁 `index.html` 的 `SEED_CASES` 對應，改 seed 時兩邊要一起改；不要 `git add -f` 加回來。
 - Landing page 已全部移到 `tsghb-landing-page/<role>/`；該處頁面、規格或插圖有改動時要**重新產生對應的 zip 下載包**（做法見其 CLAUDE.md 第 4 節）。
