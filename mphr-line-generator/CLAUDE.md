@@ -6,12 +6,13 @@ mPHR LINE 連結產生器：給行銷同仁用，把在 mPHR 後台查到的參�
 
 規則來自享健康平台（mPHR）的 LIFF 功能，平台改了這裡要跟著改。
 
-兩種 LIFF，看 LINE Developers 裡這個 LIFF 的 Endpoint URL 分辨：
+畫面上的「LIFF 類型」下拉選單對應 `redirect` 的值。連結用的是 Endpoint 為 `…/liff-login?c=<機構代碼>` 的 LIFF（通用入口）：
 
-| LIFF 類型 | Endpoint | 產生的連結 |
-| --- | --- | --- |
-| 通用入口 | `…/liff-login?c=<機構代碼>` | `https://liff.line.me/<LIFF ID>?redirect=<頁面>&redirectProps=<JSON 的 URL 編碼>` |
-| 授權專用 | `…/liff-quickauth?channelOrgCode=<母機構代碼>` | `https://liff.line.me/<LIFF ID>?channelOrgCode=…&orgCode=…&patientGroupId=…` |
+`https://liff.line.me/<LIFF ID>?redirect=<LIFF 類型>&redirectProps=<JSON 的 URL 編碼>`
+
+例外是授權子機構、入群（`LiffQuickauth`）：在參數區把「LIFF 的 Endpoint」切成「授權專用」，就改用 Endpoint 為 `…/liff-quickauth?channelOrgCode=<母機構代碼>` 的 LIFF，參數直接接在連結後面，不用 `redirect`：
+
+`https://liff.line.me/<LIFF ID>?channelOrgCode=…&orgCode=…&patientGroupId=…`
 
 - `redirect` 是前端的頁面名稱，不是網址路徑；大寫開頭，大小寫要完全一樣（`integratedHealthCheckUpCYI` 開不起來，要寫 `IntegratedHealthCheckUpCYI`）。
 - 通用入口的頁面參數一律寫進 `redirectProps`。直接接在連結後面不會傳到頁面：授權子機構實測過，加入 LINE 正常，但沒有授權。
@@ -21,11 +22,11 @@ mPHR LINE 連結產生器：給行銷同仁用，把在 mPHR 後台查到的參�
   - 不帶 `patientGroupId` 就只授權、不入群。
   - 帶了的話，系統會先確認群組在 `orgCode` 那個機構底下，是才加群；所以群組在母機構底下時，`orgCode` 填母機構代碼。
 
-## 頁面清單（`PAGES`）
+## LIFF 類型清單（`PAGES`）
 
-`index.html` 的 `PAGES` 是下拉選單的頁面：`id` 就是 `redirect` 的值，`fields` 是 `redirectProps` 的欄位，依序組成 JSON。新頁面加進 `PAGES` 即可；欄位型別有 `int`（數字）、`code`（英數代碼）、`str`（文字，照原樣）、`choice`（從選項選一個數字）。
+`index.html` 的 `PAGES` 是「LIFF 類型」下拉選單的選項：`id` 就是 `redirect` 的值（選單上顯示成「中文名稱（id）」），`fields` 是 `redirectProps` 的欄位，依序組成 JSON。新的 LIFF 類型加進 `PAGES` 即可；欄位型別有 `int`（數字）、`code`（英數代碼）、`str`（文字，照原樣）、`choice`（從選項選一個數字）。
 
-授權子機構（一列一個連結）和「其他頁面」（自己填 `redirect` 和 JSON）是特例，欄位寫在 HTML 裡。
+授權子機構（一列一個連結；通用入口／授權專用的切換是 `name="kind"` 的 radio）和「其他頁面」（自己填 `redirect` 和 JSON）是特例，欄位寫在 HTML 裡。
 
 各頁面的欄位哪些必填，平台沒講明，一般頁面的欄位都當選填，留白就不帶。頁面的中文名稱和說明是依 `redirect` 名稱判斷的，實際以前端為準。
 

@@ -10,16 +10,17 @@
   ============================================================================
   mPHR LINE 連結產生器：填參數 → 產生 LINE LIFF 連結（要做成 QR Code 的網址）
   ----------------------------------------------------------------------------
-  給行銷同仁用：把在 mPHR 後台查到的參數填進去，選好 LIFF 和要開的頁面，
+  給行銷同仁用：把在 mPHR 後台查到的參數填進去，選好 LIFF 類型，
   就得到可以拿去做 QR Code 的網址。目前只產生網址，不產生 QR Code 圖。
 
-  兩種 LIFF（看 LINE Developers 裡這個 LIFF 的 Endpoint URL）：
-    通用入口  …/liff-login?c=<機構代碼>
-              https://liff.line.me/<LIFF ID>?redirect=<頁面>&redirectProps=<JSON 的 URL 編碼>
-    授權專用  …/liff-quickauth?channelOrgCode=<母機構代碼>
-              https://liff.line.me/<LIFF ID>?channelOrgCode=…&orgCode=…&patientGroupId=…
+  「LIFF 類型」下拉選單對應 redirect 的值（選項在下方 PAGES，id 就是 redirect 的值）。
+  LIFF 的 Endpoint 是 …/liff-login?c=<機構代碼>（通用入口）：
+    https://liff.line.me/<LIFF ID>?redirect=<LIFF 類型>&redirectProps=<JSON 的 URL 編碼>
+  例外：授權子機構、入群也可以用授權專用的 LIFF（Endpoint …/liff-quickauth?channelOrgCode=<母機構代碼>），
+  參數直接接在連結後面，不用 redirect：
+    https://liff.line.me/<LIFF ID>?channelOrgCode=…&orgCode=…&patientGroupId=…
 
-  頁面清單在下方 PAGES。連結規則、實作注意事項與驗證方式見同資料夾的 CLAUDE.md。
+  連結規則、實作注意事項與驗證方式見同資料夾的 CLAUDE.md。
   輸入的內容不存 localStorage、不上傳；範例資料都是虛構的。
   ============================================================================
 -->
@@ -249,29 +250,25 @@
             <p class="hint">連結裡 <code>liff.line.me/</code> 後面那一段。貼整段連結也可以，會自動取出 ID。</p>
           </div>
           <div class="field">
-            <span class="lbl" id="kindLabel">LIFF 類型</span>
-            <div class="seg" role="radiogroup" aria-labelledby="kindLabel">
-              <label><input type="radio" name="kind" value="login" checked><span>通用入口</span></label>
-              <label><input type="radio" name="kind" value="quickauth"><span>授權專用</span></label>
-            </div>
-            <p class="hint">看這個 LIFF 在 LINE Developers 的 Endpoint URL：結尾是 <code>/liff-login?c=機構代碼</code> 的是「通用入口」，可以導到各種頁面；是 <code>/liff-quickauth?channelOrgCode=母機構代碼</code> 的是「授權專用」，只能授權子機構、入群。</p>
-          </div>
-        </div>
-
-        <div class="group" id="pageGroup">
-          <h3 class="group-title"><span class="step">2</span>要開的頁面</h3>
-          <div class="field">
-            <label class="lbl" for="page">頁面</label>
+            <label class="lbl" for="page">LIFF 類型 <span class="key">redirect</span></label>
             <select class="inp" id="page"></select>
             <p class="hint" id="pageDesc"></p>
           </div>
         </div>
 
         <div class="group">
-          <h3 class="group-title"><span class="step" id="paramStep">3</span><span id="paramTitle">頁面參數</span></h3>
+          <h3 class="group-title"><span class="step">2</span>參數</h3>
           <div id="params">
 
             <div class="page-params" data-page="LiffQuickauth">
+              <div class="field">
+                <span class="lbl" id="kindLabel">LIFF 的 Endpoint</span>
+                <div class="seg" role="radiogroup" aria-labelledby="kindLabel">
+                  <label><input type="radio" name="kind" value="login" checked><span>通用入口</span></label>
+                  <label><input type="radio" name="kind" value="quickauth"><span>授權專用</span></label>
+                </div>
+                <p class="hint">看 LINE Developers 裡這個 LIFF 的 Endpoint URL：結尾是 <code>/liff-login?c=機構代碼</code> 選「通用入口」，連結帶 <code>redirect=LiffQuickauth</code>；結尾是 <code>/liff-quickauth?channelOrgCode=母機構代碼</code> 選「授權專用」，參數直接接在連結後面。</p>
+              </div>
               <div class="field">
                 <label class="lbl" for="qaChannel">母機構代碼 <span class="key">channelOrgCode</span><span class="req" aria-hidden="true">*</span></label>
                 <input class="inp mono" id="qaChannel" type="text" placeholder="例如 democloud" autocomplete="off" spellcheck="false" autocapitalize="off">
@@ -336,13 +333,15 @@
   var ID_KEYS = ['orgId', 'categoryId', 'patientGroupId', 'type']; // 平台用數字的參數
 
   /* ---------------------------------------------------------------------------
-     通用入口 LIFF 能導去的頁面（下拉選單的順序）
+     「LIFF 類型」下拉選單的選項（順序同下）
        id      redirect 的值：前端的頁面名稱，大小寫要完全一樣
+       name    中文名稱；選單上顯示成「name（id）」
        fields  redirectProps 的欄位，依序組成 JSON；留白的不帶，全部留白就不帶 redirectProps
                type  int 數字（JSON 不加引號）、code 英數代碼、str 文字（照原樣）、
                      choice 從 options 選一個（值是數字）
        sample  按「範例」時填入的虛構值
      授權子機構（quickauth）和其他頁面（custom）是特例，欄位寫在 HTML 裡。
+     授權子機構另外可以切成授權專用的 LIFF（/liff-quickauth）：參數直接接在連結後面，不用 redirect。
      --------------------------------------------------------------------------- */
   var PAGES = [
     { id: 'LiffQuickauth', name: '授權子機構、入群', quickauth: true,
@@ -377,7 +376,7 @@
       ],
       sample: { c: 'democloud' } },
     { id: CUSTOM, name: '其他頁面（自己填 redirect）', custom: true,
-      desc: '清單裡沒有的頁面，自己填頁面名稱和參數。' }
+      desc: '清單裡沒有的，自己填 redirect 的值（前端的頁面名稱）和參數。' }
   ];
 
   function $(id) { return document.getElementById(id); }
@@ -385,9 +384,6 @@
   var liffInput = $('liffId');
   var pageSelect = $('page');
   var pageDesc = $('pageDesc');
-  var pageGroup = $('pageGroup');
-  var paramStep = $('paramStep');
-  var paramTitle = $('paramTitle');
   var paramsBox = $('params');
   var qaChannel = $('qaChannel');
   var qaRows = $('qaRows');
@@ -422,13 +418,14 @@
     for (var k = 0; k < PAGES.length; k++) if (PAGES[k].id === id) return PAGES[k];
     return null;
   }
+  // 授權子機構用哪一種 LIFF：login 通用入口（/liff-login），quickauth 授權專用（/liff-quickauth）
   function kind() {
     var v = 'login';
     kindRadios.forEach(function (r) { if (r.checked) v = r.value; });
     return v;
   }
   function activePage() {
-    return kind() === 'quickauth' ? pageById('LiffQuickauth') : pageById(pageSelect.value);
+    return pageById(pageSelect.value);
   }
 
   /* ---------- 讀欄位 ---------- */
@@ -590,7 +587,7 @@
         out.warns.push('大小寫和已知的頁面 ' + known.id + '（' + known.name + '）不一樣，前端會對不上');
         mark(cuName, 'warn');
       } else if (known) {
-        out.notes.push('這是已知的頁面「' + known.name + '」，也可以直接在上面的頁面選單選');
+        out.notes.push('這是已知的「' + known.name + '」，也可以直接在上面的 LIFF 類型選單選');
       } else if (/^[a-z]/.test(name)) {
         out.warns.push('頁面名稱通常是大寫開頭，大小寫要和前端完全一樣');
         mark(cuName, 'warn');
@@ -694,20 +691,13 @@
       x.removeAttribute('aria-invalid');
     });
 
-    var k = kind(), page = activePage();
-    pageGroup.hidden = k === 'quickauth';
-    paramStep.textContent = k === 'quickauth' ? '2' : '3';
-    paramTitle.textContent = k === 'quickauth' ? '授權子機構、入群' : '頁面參數';
+    var page = activePage();
     [].slice.call(paramsBox.querySelectorAll('.page-params')).forEach(function (s) { s.hidden = s.dataset.page !== page.id; });
     pageDesc.textContent = page.desc;
-    if (!page.custom) {
-      pageDesc.appendChild(document.createTextNode(' redirect：'));
-      pageDesc.appendChild(el('code', '', page.id));
-    }
 
     var out = { links: [], errors: [], warns: [], notes: [], missing: [], halfed: false };
     var liffId = readLiff(out);
-    if (page.quickauth) buildQuickauth(out, liffId, k);
+    if (page.quickauth) buildQuickauth(out, liffId, kind());
     else if (page.custom) buildCustom(out, liffId);
     else buildFields(out, liffId, page);
     if (out.halfed) out.notes.push('全形的英數字已改成半形');
@@ -848,9 +838,9 @@
 
   /* ---------- 初始化 ---------- */
 
-  // 頁面選單，以及一般頁面的參數欄位
+  // LIFF 類型選單（選項的值就是 redirect 的值），以及一般頁面的參數欄位
   PAGES.forEach(function (p) {
-    pageSelect.appendChild(new Option(p.name, p.id));
+    pageSelect.appendChild(new Option(p.custom ? p.name : p.name + '（' + p.id + '）', p.id));
     if (p.quickauth || p.custom) return;
     var box = el('div', 'page-params');
     box.dataset.page = p.id;
