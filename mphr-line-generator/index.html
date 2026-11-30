@@ -14,11 +14,8 @@
   就得到可以拿去做 QR Code 的網址。目前只產生網址，不產生 QR Code 圖。
 
   「LIFF 類型」下拉選單對應 redirect 的值（選項在下方 PAGES，id 就是 redirect 的值）。
-  LIFF 的 Endpoint 是 …/liff-login?c=<機構代碼>（通用入口）：
+  一律用通用入口的 LIFF（Endpoint …/liff-login?c=<機構代碼>），授權子機構、入群也一樣：
     https://liff.line.me/<LIFF ID>?redirect=<LIFF 類型>&redirectProps=<JSON 的 URL 編碼>
-  例外：授權子機構、入群也可以用授權專用的 LIFF（Endpoint …/liff-quickauth?channelOrgCode=<母機構代碼>），
-  參數直接接在連結後面，不用 redirect：
-    https://liff.line.me/<LIFF ID>?channelOrgCode=…&orgCode=…&patientGroupId=…
 
   連結規則、實作注意事項與驗證方式見同資料夾的 CLAUDE.md。
   輸入的內容不存 localStorage、不上傳；範例資料都是虛構的。
@@ -65,7 +62,7 @@
     -webkit-font-smoothing:antialiased;
   }
 
-  /* ---------- 按鈕、選項 ---------- */
+  /* ---------- 按鈕 ---------- */
   .btn{
     display:inline-flex;align-items:center;justify-content:center;gap:4px;
     font:inherit;font-size:13px;font-weight:500;line-height:1;white-space:nowrap;text-decoration:none;
@@ -77,17 +74,6 @@
   .btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
   .btn.primary{background:var(--accent);color:#fff;box-shadow:none;font-weight:700}
   .btn.primary:hover{background:var(--blue-700);color:#fff;box-shadow:none}
-
-  .seg{
-    display:inline-flex;overflow:hidden;background:var(--panel);
-    border-radius:var(--radius-md);box-shadow:inset 0 0 0 1px var(--line-strong);
-  }
-  .seg label{position:relative;cursor:pointer}
-  .seg input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
-  .seg span{display:block;padding:8px 14px;font-size:13px;line-height:1;color:var(--ink-2);white-space:nowrap}
-  .seg label + label span{border-left:1px solid var(--line-strong)}
-  .seg input:checked + span{background:var(--accent-soft);color:var(--accent-ink);font-weight:700}
-  .seg input:focus-visible + span{outline:2px solid var(--accent);outline-offset:-2px}
 
   /* ---------- 版面：左參數、右連結 ---------- */
   .app{
@@ -247,7 +233,7 @@
           <div class="field">
             <label class="lbl" for="liffId">LIFF ID <span class="req" aria-hidden="true">*</span></label>
             <input class="inp mono" id="liffId" type="text" placeholder="例如 1234567890-AbCdEfGh" autocomplete="off" spellcheck="false" autocapitalize="off">
-            <p class="hint">連結裡 <code>liff.line.me/</code> 後面那一段。貼整段連結也可以，會自動取出 ID。</p>
+            <p class="hint">用通用入口的 LIFF（LINE Developers 裡 Endpoint URL 結尾是 <code>/liff-login?c=機構代碼</code>），填連結裡 <code>liff.line.me/</code> 後面那一段。貼整段連結也可以，會自動取出 ID。</p>
           </div>
           <div class="field">
             <label class="lbl" for="page">LIFF 類型 <span class="key">redirect</span></label>
@@ -261,14 +247,6 @@
           <div id="params">
 
             <div class="page-params" data-page="LiffQuickauth">
-              <div class="field">
-                <span class="lbl" id="kindLabel">LIFF 的 Endpoint</span>
-                <div class="seg" role="radiogroup" aria-labelledby="kindLabel">
-                  <label><input type="radio" name="kind" value="login" checked><span>通用入口</span></label>
-                  <label><input type="radio" name="kind" value="quickauth"><span>授權專用</span></label>
-                </div>
-                <p class="hint">看 LINE Developers 裡這個 LIFF 的 Endpoint URL：結尾是 <code>/liff-login?c=機構代碼</code> 選「通用入口」，連結帶 <code>redirect=LiffQuickauth</code>；結尾是 <code>/liff-quickauth?channelOrgCode=母機構代碼</code> 選「授權專用」，參數直接接在連結後面。</p>
-              </div>
               <div class="field">
                 <label class="lbl" for="qaChannel">母機構代碼 <span class="key">channelOrgCode</span><span class="req" aria-hidden="true">*</span></label>
                 <input class="inp mono" id="qaChannel" type="text" placeholder="例如 democloud" autocomplete="off" spellcheck="false" autocapitalize="off">
@@ -341,7 +319,6 @@
                      choice 從 options 選一個（值是數字）
        sample  按「範例」時填入的虛構值
      授權子機構（quickauth）和其他頁面（custom）是特例，欄位寫在 HTML 裡。
-     授權子機構另外可以切成授權專用的 LIFF（/liff-quickauth）：參數直接接在連結後面，不用 redirect。
      --------------------------------------------------------------------------- */
   var PAGES = [
     { id: 'LiffQuickauth', name: '授權子機構、入群', quickauth: true,
@@ -393,7 +370,6 @@
   var results = $('results');
   var outMeta = $('outMeta');
   var copyAllBtn = $('copyAll');
-  var kindRadios = [].slice.call(document.querySelectorAll('input[name="kind"]'));
 
   var fieldEls = {};   // fieldEls[頁面 id][key] = 輸入框
   var current = [];    // 目前產生的連結，「複製全部」用
@@ -417,12 +393,6 @@
   function pageById(id) {
     for (var k = 0; k < PAGES.length; k++) if (PAGES[k].id === id) return PAGES[k];
     return null;
-  }
-  // 授權子機構用哪一種 LIFF：login 通用入口（/liff-login），quickauth 授權專用（/liff-quickauth）
-  function kind() {
-    var v = 'login';
-    kindRadios.forEach(function (r) { if (r.checked) v = r.value; });
-    return v;
   }
   function activePage() {
     return pageById(pageSelect.value);
@@ -480,7 +450,7 @@
   }
 
   // 授權子機構、入群：一列一個連結
-  function buildQuickauth(out, liffId, k) {
+  function buildQuickauth(out, liffId) {
     var ch = cleaned(qaChannel, out);
     if (!ch) out.missing.push('母機構代碼（channelOrgCode）');
     else checkCode(ch, '母機構代碼', qaChannel, out);
@@ -509,16 +479,11 @@
       else seen[same] = n;
       if (!ch || !liffId) return;
 
-      var link = { title: name || org, meta: '授權 ' + org + '，' + (gid != null ? '入群 ' + gid : '不入群') };
-      if (k === 'login') {
-        // 照欄位順序自己組 JSON：數字不加引號
-        link.props = '{"channelOrgCode":' + JSON.stringify(ch) + ',"orgCode":' + JSON.stringify(org) +
-          (gid != null ? ',"patientGroupId":' + gid : '') + '}';
-        link.url = liffUrl(liffId, 'redirect=LiffQuickauth&redirectProps=' + encodeURIComponent(link.props));
-      } else {
-        link.url = liffUrl(liffId, 'channelOrgCode=' + encodeURIComponent(ch) + '&orgCode=' + encodeURIComponent(org) +
-          (gid != null ? '&patientGroupId=' + gid : ''));
-      }
+      // 照欄位順序自己組 JSON：數字不加引號
+      var props = '{"channelOrgCode":' + JSON.stringify(ch) + ',"orgCode":' + JSON.stringify(org) +
+        (gid != null ? ',"patientGroupId":' + gid : '') + '}';
+      var link = pageLink(liffId, 'LiffQuickauth', props, name || org);
+      link.meta = '授權 ' + org + '，' + (gid != null ? '入群 ' + gid : '不入群');
       out.links.push(link);
     });
     if (!filled) out.missing.push('至少一列機構代碼（orgCode）');
@@ -697,7 +662,7 @@
 
     var out = { links: [], errors: [], warns: [], notes: [], missing: [], halfed: false };
     var liffId = readLiff(out);
-    if (page.quickauth) buildQuickauth(out, liffId, kind());
+    if (page.quickauth) buildQuickauth(out, liffId);
     else if (page.custom) buildCustom(out, liffId);
     else buildFields(out, liffId, page);
     if (out.halfed) out.notes.push('全形的英數字已改成半形');

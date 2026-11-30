@@ -6,16 +6,14 @@ mPHR LINE 連結產生器：給行銷同仁用，把在 mPHR 後台查到的參�
 
 規則來自享健康平台（mPHR）的 LIFF 功能，平台改了這裡要跟著改。
 
-畫面上的「LIFF 類型」下拉選單對應 `redirect` 的值。連結用的是 Endpoint 為 `…/liff-login?c=<機構代碼>` 的 LIFF（通用入口）：
+畫面上的「LIFF 類型」下拉選單對應 `redirect` 的值。一律用通用入口的 LIFF（LINE Developers 裡 Endpoint 是 `…/liff-login?c=<機構代碼>`），授權子機構、入群也一樣：
 
 `https://liff.line.me/<LIFF ID>?redirect=<LIFF 類型>&redirectProps=<JSON 的 URL 編碼>`
 
-例外是授權子機構、入群（`LiffQuickauth`）：在參數區把「LIFF 的 Endpoint」切成「授權專用」，就改用 Endpoint 為 `…/liff-quickauth?channelOrgCode=<母機構代碼>` 的 LIFF，參數直接接在連結後面，不用 `redirect`：
-
-`https://liff.line.me/<LIFF ID>?channelOrgCode=…&orgCode=…&patientGroupId=…`
+以前授權子機構另有授權專用的 LIFF（`/liff-quickauth`，參數直接接在連結後面），現在已經不用，統一用通用入口，這個工具也不產生那種連結。
 
 - `redirect` 是前端的頁面名稱，不是網址路徑；大寫開頭，大小寫要完全一樣（`integratedHealthCheckUpCYI` 開不起來，要寫 `IntegratedHealthCheckUpCYI`）。
-- 通用入口的頁面參數一律寫進 `redirectProps`。直接接在連結後面不會傳到頁面：授權子機構實測過，加入 LINE 正常，但沒有授權。
+- 頁面參數一律寫進 `redirectProps`。直接接在連結後面不會傳到頁面：授權子機構實測過，加入 LINE 正常，但沒有授權。
 - `redirectProps` 是 JSON 再用 `encodeURIComponent` 編碼。ID 類（`orgId`、`categoryId`、`patientGroupId`、`type`）是數字，不加引號；沒有參數就不帶 `redirectProps`。
 - 授權子機構、入群（`LiffQuickauth`）：
   - `orgCode` 通常是子機構，也可以和 `channelOrgCode` 一樣。
@@ -26,7 +24,7 @@ mPHR LINE 連結產生器：給行銷同仁用，把在 mPHR 後台查到的參�
 
 `index.html` 的 `PAGES` 是「LIFF 類型」下拉選單的選項：`id` 就是 `redirect` 的值（選單上顯示成「中文名稱（id）」），`fields` 是 `redirectProps` 的欄位，依序組成 JSON。新的 LIFF 類型加進 `PAGES` 即可；欄位型別有 `int`（數字）、`code`（英數代碼）、`str`（文字，照原樣）、`choice`（從選項選一個數字）。
 
-授權子機構（一列一個連結；通用入口／授權專用的切換是 `name="kind"` 的 radio）和「其他頁面」（自己填 `redirect` 和 JSON）是特例，欄位寫在 HTML 裡。
+授權子機構（一列一個連結）和「其他頁面」（自己填 `redirect` 和 JSON）是特例，欄位寫在 HTML 裡。
 
 各頁面的欄位哪些必填，平台沒講明，一般頁面的欄位都當選填，留白就不帶。頁面的中文名稱和說明是依 `redirect` 名稱判斷的，實際以前端為準。
 
@@ -47,5 +45,3 @@ mPHR LINE 連結產生器：給行銷同仁用，把在 mPHR 後台查到的參�
 | 授權子機構：`democloud`、`DEMO02`、群組 `12345` | `%7B%22channelOrgCode%22%3A%22democloud%22%2C%22orgCode%22%3A%22DEMO02%22%2C%22patientGroupId%22%3A12345%7D` |
 | 授權子機構：`democloud`、`DEMO01`、不填群組 | `%7B%22channelOrgCode%22%3A%22democloud%22%2C%22orgCode%22%3A%22DEMO01%22%7D` |
 | 課程頁：`orgId` 1001、`search` 運動、`categoryId` 20 | `%7B%22orgId%22%3A1001%2C%22search%22%3A%22%E9%81%8B%E5%8B%95%22%2C%22categoryId%22%3A20%7D` |
-
-授權專用 LIFF 的同一組參數應該是 `?channelOrgCode=democloud&orgCode=DEMO02&patientGroupId=12345`。
