@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mPHR LINE 連結產生器</title>
+<meta name="robots" content="noindex">
+
+<!--
+  ============================================================================
+  mPHR LINE 連結產生器：填參數 → 產生 LINE LIFF 連結（要做成 QR Code 的網址）
+  ----------------------------------------------------------------------------
+  給行銷同仁用：把在 mPHR 後台查到的參數填進去，選好 LIFF 和要開的頁面，
+  就得到可以拿去做 QR Code 的網址。目前只產生網址，不產生 QR Code 圖。
+
+  兩種 LIFF（看 LINE Developers 裡這個 LIFF 的 Endpoint URL）：
+    通用入口  …/liff-login?c=<機構代碼>
+              https://liff.line.me/<LIFF ID>?redirect=<頁面>&redirectProps=<JSON 的 URL 編碼>
+    授權專用  …/liff-quickauth?channelOrgCode=<母機構代碼>
+              https://liff.line.me/<LIFF ID>?channelOrgCode=…&orgCode=…&patientGroupId=…
+
+  頁面清單在下方 PAGES。連結規則、實作注意事項與驗證方式見同資料夾的 CLAUDE.md。
+  輸入的內容不存 localStorage、不上傳；範例資料都是虛構的。
+  ============================================================================
+-->
+
+<style>
+  :root{
+    /* 與根目錄總覽頁同一組設計 token，工具類用藍色當強調色 */
+    --blue-50:#E6EFFC;--blue-500:#2F6FCF;--blue-700:#1F4F99;
+    --grey-0:#FFFFFF;--grey-100:#F0F0F0;--grey-200:#E0E0E0;--grey-400:#C4C4C4;
+    --grey-600:#818181;--grey-700:#666666;--grey-900:#333333;
+    --bg:var(--grey-100);--panel:var(--grey-0);--line:var(--grey-200);--line-strong:var(--grey-400);
+    --ink:var(--grey-900);--ink-2:var(--grey-700);--ink-3:var(--grey-600);
+    --chip-bg:var(--grey-100);
+    --accent:var(--blue-500);--accent-soft:var(--blue-50);--accent-ink:var(--blue-700);
+    --ok-bg:#F0FBD7;--ok-ink:#3B7A12;
+    --warn-bg:#FDF1E4;--warn-ink:#A85A12;
+    --err-bg:#FDECEC;--err-ink:#B3261E;
+    --radius-md:4px;--radius-lg:5px;
+    --shadow-card:0px 4px 6px -4px rgba(0,0,0,.1),0px 10px 15px -3px rgba(0,0,0,.1);
+    --font-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    --font-mono:ui-monospace,SFMono-Regular,"Cascadia Mono",Menlo,Consolas,"Microsoft JhengHei",monospace;
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#16191d;--panel:#1f2328;--line:#30363d;--line-strong:#444c56;
+      --ink:#e6e8ea;--ink-2:#a8b0b8;--ink-3:#7d8590;
+      --chip-bg:#2a2f36;
+      --accent-soft:#1b2a44;--accent-ink:#9dbcf0;
+      --ok-bg:#223317;--ok-ink:#b3e07a;
+      --warn-bg:#3a2816;--warn-ink:#f3b77a;
+      --err-bg:#3b1d1d;--err-ink:#f5a3a0;
+      --shadow-card:0 1px 2px rgba(0,0,0,.4);
+      color-scheme:dark;
+    }
+  }
+
+  *{box-sizing:border-box}
+  [hidden]{display:none !important}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* ---------- 按鈕、選項 ---------- */
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:4px;
+    font:inherit;font-size:13px;font-weight:500;line-height:1;white-space:nowrap;text-decoration:none;
+    color:var(--ink-2);background:var(--panel);border:0;border-radius:var(--radius-md);
+    box-shadow:inset 0 0 0 1px var(--line-strong);padding:8px 12px;cursor:pointer;
+    transition:background .15s,color .15s,box-shadow .15s;
+  }
+  .btn:hover{color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent)}
+  .btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .btn.primary{background:var(--accent);color:#fff;box-shadow:none;font-weight:700}
+  .btn.primary:hover{background:var(--blue-700);color:#fff;box-shadow:none}
+
+  .seg{
+    display:inline-flex;overflow:hidden;background:var(--panel);
+    border-radius:var(--radius-md);box-shadow:inset 0 0 0 1px var(--line-strong);
+  }
+  .seg label{position:relative;cursor:pointer}
+  .seg input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+  .seg span{display:block;padding:8px 14px;font-size:13px;line-height:1;color:var(--ink-2);white-space:nowrap}
+  .seg label + label span{border-left:1px solid var(--line-strong)}
+  .seg input:checked + span{background:var(--accent-soft);color:var(--accent-ink);font-weight:700}
+  .seg input:focus-visible + span{outline:2px solid var(--accent);outline-offset:-2px}
+
+  /* ---------- 版面：左參數、右連結 ---------- */
+  .app{
+    display:flex;flex-direction:column;gap:12px;
+    height:100vh;height:100dvh;max-width:1280px;margin:0 auto;padding:16px 20px 20px;
+  }
+  .top{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px}
+  .back{
+    font-size:13px;font-weight:500;color:var(--ink-2);text-decoration:none;
+    padding:6px 10px;border-radius:100px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);
+  }
+  .back:hover{color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent)}
+  .back:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .top h1{margin:0;font-size:20px;font-weight:700}
+  .lead{margin:0;font-size:13px;color:var(--ink-2);line-height:1.6}
+
+  .panes{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+  .pane{
+    display:flex;flex-direction:column;min-height:0;overflow:hidden;
+    background:var(--panel);border-radius:var(--radius-lg);
+    box-shadow:inset 0 0 0 1px var(--line),var(--shadow-card);
+  }
+  .pane-head{
+    display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;
+    min-height:48px;padding:8px 10px 8px 14px;border-bottom:1px solid var(--line);
+  }
+  .pane-head h2{margin:0;font-size:14px;font-weight:700}
+  .meta{margin-right:auto;font-size:12px;color:var(--ink-3)}
+
+  /* ---------- 參數表單 ---------- */
+  .form{flex:1;min-height:0;overflow:auto;padding:0 16px 8px}
+  .group{padding:16px 0 4px;border-bottom:1px solid var(--line)}
+  .group:last-child{border-bottom:0}
+  .group-title{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:14px;font-weight:700}
+  .step{
+    display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
+    width:22px;height:22px;border-radius:50%;
+    background:var(--accent-soft);color:var(--accent-ink);font-size:12px;font-weight:700;
+  }
+  .field{margin-bottom:14px}
+  .lbl{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;margin-bottom:6px;font-size:13px;font-weight:700}
+  .key{font-family:var(--font-mono);font-size:12px;font-weight:400;color:var(--ink-3)}
+  .req{color:var(--err-ink)}
+  .opt{font-size:12px;font-weight:400;color:var(--ink-3)}
+
+  .inp{
+    display:block;width:100%;font:inherit;font-size:14px;line-height:1.4;color:var(--ink);
+    background:var(--panel);border:0;border-radius:var(--radius-md);
+    box-shadow:inset 0 0 0 1px var(--line-strong);padding:8px 10px;outline:none;
+    transition:box-shadow .15s;
+  }
+  .inp::placeholder{color:var(--ink-3);font-family:var(--font-body)}
+  .inp:focus{box-shadow:inset 0 0 0 1px var(--accent),0 0 0 3px var(--accent-soft)}
+  .inp.mono{font-family:var(--font-mono);font-size:13px}
+  .inp.odd{box-shadow:inset 0 0 0 1px var(--warn-ink)}
+  .inp.odd:focus{box-shadow:inset 0 0 0 1px var(--warn-ink),0 0 0 3px var(--warn-bg)}
+  .inp.bad{box-shadow:inset 0 0 0 1px var(--err-ink)}
+  .inp.bad:focus{box-shadow:inset 0 0 0 1px var(--err-ink),0 0 0 3px var(--err-bg)}
+  textarea.inp{min-height:88px;resize:vertical;line-height:1.6}
+  select.inp{cursor:pointer}
+
+  .hint{margin:6px 0 0;font-size:12px;line-height:1.65;color:var(--ink-3)}
+  ul.hint{padding-left:18px}
+  ul.hint li + li{margin-top:2px}
+  .hint code{
+    font-family:var(--font-mono);font-size:11.5px;padding:1px 5px;overflow-wrap:anywhere;
+    background:var(--chip-bg);color:var(--ink-2);border-radius:var(--radius-md);
+  }
+
+  /* 授權子機構：一列一個連結 */
+  .rows-head,.org-row{
+    display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr) 34px;gap:6px;align-items:center;
+  }
+  .rows-head{margin-bottom:6px;font-size:12px;font-weight:700;color:var(--ink-2)}
+  .rows-head small{display:block;font-size:11px;font-weight:400;color:var(--ink-3)}
+  .rows-head small.key{font-family:var(--font-mono)}
+  .org-row{margin-bottom:6px}
+  .org-row .inp{padding:7px 9px}
+  .icon-btn{width:34px;height:34px;padding:0;font-size:18px;color:var(--ink-3)}
+  .icon-btn:hover{color:var(--err-ink);box-shadow:inset 0 0 0 1px var(--err-ink)}
+
+  /* ---------- 連結 ---------- */
+  .status{padding:9px 14px;font-size:13px;line-height:1.6;border-bottom:1px solid var(--line)}
+  .status.ok{background:var(--ok-bg);color:var(--ok-ink)}
+  .status.warn{background:var(--warn-bg);color:var(--warn-ink)}
+  .status.err{background:var(--err-bg);color:var(--err-ink)}
+  .status-msg{font-weight:700}
+  .status ul{margin:2px 0 0;padding-left:18px}
+
+  .results{flex:1;min-height:0;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+  .results:empty::before{content:attr(data-empty);font-size:13px;line-height:1.6;color:var(--ink-3)}
+  .link{padding:12px 14px 14px;border-radius:var(--radius-lg);box-shadow:inset 0 0 0 1px var(--line)}
+  .link-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;margin-bottom:8px}
+  .link-title{margin:0;font-size:14px;font-weight:700}
+  .link-meta{font-family:var(--font-mono);font-size:12px;color:var(--ink-3)}
+  .url{
+    padding:8px 10px;border-radius:var(--radius-md);background:var(--bg);
+    font-family:var(--font-mono);font-size:12.5px;line-height:1.6;word-break:break-all;
+    -webkit-user-select:all;user-select:all;
+  }
+  .props{margin-top:6px;font-size:12px;line-height:1.6;color:var(--ink-3);overflow-wrap:anywhere}
+  .props code{font-family:var(--font-mono);color:var(--ink-2)}
+  .link-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+
+  #toast{
+    position:fixed;left:50%;bottom:28px;z-index:10;transform:translate(-50%,16px);
+    max-width:calc(100vw - 32px);padding:9px 16px;border-radius:var(--radius-lg);
+    background:#22272e;color:#fff;font-size:13px;line-height:1.5;
+    opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;
+  }
+  #toast.on{opacity:1;transform:translate(-50%,0)}
+
+  @media (max-width:760px){
+    .app{height:auto;min-height:100vh;min-height:100dvh;padding:14px 12px 24px}
+    .panes{grid-template-columns:minmax(0,1fr)}
+    .pane,.form,.results{overflow:visible}
+    /* 16px 以上 iOS 才不會在點輸入框時自動放大畫面 */
+    .inp,.inp.mono{font-size:16px}
+  }
+  @media (max-width:560px){
+    .rows-head{display:none}
+    .org-row{
+      grid-template-columns:minmax(0,1fr) minmax(0,1fr) 34px;grid-template-areas:"name name del" "code group del";
+      padding:8px;border-radius:var(--radius-lg);box-shadow:inset 0 0 0 1px var(--line);
+    }
+    .org-row .c-name{grid-area:name}
+    .org-row .c-code{grid-area:code}
+    .org-row .c-group{grid-area:group}
+    .org-row .icon-btn{grid-area:del;align-self:stretch;height:auto}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .btn,.inp,#toast{transition:none}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <a class="back" href="../">← 原型總覽</a>
+    <h1>mPHR LINE 連結產生器</h1>
+    <p class="lead">填入在 mPHR 後台查到的參數，產生 LINE 的 LIFF 連結，也就是要做成 QR Code 的網址。資料只在你的瀏覽器裡處理，不會上傳，也不會保存。</p>
+  </header>
+
+  <main class="panes">
+    <section class="pane" aria-labelledby="formTitle">
+      <div class="pane-head">
+        <h2 id="formTitle">參數</h2>
+        <span class="meta"></span>
+        <button class="btn" type="button" data-act="sample">範例</button>
+        <button class="btn" type="button" data-act="clear">清除</button>
+      </div>
+
+      <div class="form" id="form">
+        <div class="group">
+          <h3 class="group-title"><span class="step">1</span>LIFF</h3>
+          <div class="field">
+            <label class="lbl" for="liffId">LIFF ID <span class="req" aria-hidden="true">*</span></label>
+            <input class="inp mono" id="liffId" type="text" placeholder="例如 1234567890-AbCdEfGh" autocomplete="off" spellcheck="false" autocapitalize="off">
+            <p class="hint">連結裡 <code>liff.line.me/</code> 後面那一段。貼整段連結也可以，會自動取出 ID。</p>
+          </div>
+          <div class="field">
+            <span class="lbl" id="kindLabel">LIFF 類型</span>
+            <div class="seg" role="radiogroup" aria-labelledby="kindLabel">
+              <label><input type="radio" name="kind" value="login" checked><span>通用入口</span></label>
+              <label><input type="radio" name="kind" value="quickauth"><span>授權專用</span></label>
+            </div>
+            <p class="hint">看這個 LIFF 在 LINE Developers 的 Endpoint URL：結尾是 <code>/liff-login?c=機構代碼</code> 的是「通用入口」，可以導到各種頁面；是 <code>/liff-quickauth?channelOrgCode=母機構代碼</code> 的是「授權專用」，只能授權子機構、入群。</p>
+          </div>
+        </div>
+
+        <div class="group" id="pageGroup">
+          <h3 class="group-title"><span class="step">2</span>要開的頁面</h3>
+          <div class="field">
+            <label class="lbl" for="page">頁面</label>
+            <select class="inp" id="page"></select>
+            <p class="hint" id="pageDesc"></p>
+          </div>
+        </div>
+
+        <div class="group">
+          <h3 class="group-title"><span class="step" id="paramStep">3</span><span id="paramTitle">頁面參數</span></h3>
+          <div id="params">
+
+            <div class="page-params" data-page="LiffQuickauth">
+              <div class="field">
+                <label class="lbl" for="qaChannel">母機構代碼 <span class="key">channelOrgCode</span><span class="req" aria-hidden="true">*</span></label>
+                <input class="inp mono" id="qaChannel" type="text" placeholder="例如 democloud" autocomplete="off" spellcheck="false" autocapitalize="off">
+                <p class="hint">LINE@ 所屬的機構。</p>
+              </div>
+              <div class="field">
+                <span class="lbl">要授權的機構 <span class="opt">一列產生一個連結</span></span>
+                <div class="rows-head" aria-hidden="true">
+                  <span>名稱<small>自己看的，不放進連結</small></span>
+                  <span>機構代碼<small class="key">orgCode</small></span>
+                  <span>共照群組 ID<small class="key">patientGroupId</small></span>
+                  <span></span>
+                </div>
+                <div id="qaRows"></div>
+                <button class="btn" type="button" data-act="addRow">＋ 新增一列</button>
+                <ul class="hint">
+                  <li>機構代碼通常填子機構，也可以填和母機構一樣的代碼。</li>
+                  <li>不填共照群組 ID：只授權、不入群。</li>
+                  <li>填了共照群組 ID：這個群組要在該列機構代碼的機構底下，才會加入群組。群組在母機構底下時，機構代碼就填母機構代碼。</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="page-params" data-page="__custom">
+              <div class="field">
+                <label class="lbl" for="cuName">頁面名稱 <span class="key">redirect</span><span class="req" aria-hidden="true">*</span></label>
+                <input class="inp mono" id="cuName" type="text" placeholder="例如 CourseLandingPage" autocomplete="off" spellcheck="false" autocapitalize="off">
+                <p class="hint">前端的頁面名稱，不是網址路徑；大寫開頭，大小寫要完全一樣。新的頁面要先請前端加上對應。</p>
+              </div>
+              <div class="field">
+                <label class="lbl" for="cuProps">頁面參數 <span class="key">redirectProps</span><span class="opt">選填，JSON</span></label>
+                <textarea class="inp mono" id="cuProps" rows="4" placeholder='例如 {"orgId":1001,"search":"運動"}' spellcheck="false" autocapitalize="off"></textarea>
+                <p class="hint">ID 類的參數（例如 orgId）是數字，不加引號；文字要加半形引號 <code>"</code>。不需要就留白。</p>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="pane" aria-labelledby="outTitle">
+      <div class="pane-head">
+        <h2 id="outTitle">連結</h2>
+        <span class="meta" id="outMeta"></span>
+        <button class="btn primary" type="button" data-act="copyAll" id="copyAll" hidden>複製全部</button>
+      </div>
+      <div class="status" id="status" role="status" hidden></div>
+      <div class="results" id="results" data-empty="填好左邊的參數，連結會顯示在這裡。"></div>
+    </section>
+  </main>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var LIFF_BASE = 'https://liff.line.me/';
+  var CUSTOM = '__custom';
+  var SAMPLE_LIFF = '1234567890-AbCdEfGh';                       // 虛構的
+  var ID_KEYS = ['orgId', 'categoryId', 'patientGroupId', 'type']; // 平台用數字的參數
+
+  /* ---------------------------------------------------------------------------
+     通用入口 LIFF 能導去的頁面（下拉選單的順序）
+       id      redirect 的值：前端的頁面名稱，大小寫要完全一樣
+       fields  redirectProps 的欄位，依序組成 JSON；留白的不帶，全部留白就不帶 redirectProps
+               type  int 數字（JSON 不加引號）、code 英數代碼、str 文字（照原樣）、
+                     choice 從 options 選一個（值是數字）
+       sample  按「範例」時填入的虛構值
+     授權子機構（quickauth）和其他頁面（custom）是特例，欄位寫在 HTML 裡。
+     --------------------------------------------------------------------------- */
+  var PAGES = [
+    { id: 'LiffQuickauth', name: '授權子機構、入群', quickauth: true,
+      desc: '掃了之後加入 LINE@ 並授權給機構，有填共照群組 ID 的再加入群組。已經綁定的人會跳到粉絲專頁。' },
+    { id: 'CourseLandingPage', name: '課程頁',
+      desc: '課程頁，可以指定機構、關鍵字和課程分類。',
+      fields: [
+        { key: 'orgId', label: '機構 ID', type: 'int', ph: '例如 1001' },
+        { key: 'search', label: '搜尋關鍵字', type: 'str', ph: '例如 運動' },
+        { key: 'categoryId', label: '課程分類 ID', type: 'int', ph: '例如 20' }
+      ],
+      sample: { orgId: '1001', search: '運動', categoryId: '20' } },
+    { id: 'HealthForm', name: '量表',
+      desc: '量表頁，可以指定機構和關鍵字。',
+      fields: [
+        { key: 'orgId', label: '機構 ID', type: 'int', ph: '例如 1001' },
+        { key: 'search', label: '搜尋關鍵字', type: 'str', ph: '例如 睡眠' }
+      ],
+      sample: { orgId: '1001', search: '睡眠' } },
+    { id: 'IntegratedHealthCheckUpCYI', name: '嘉義市整合篩檢',
+      desc: '嘉義市的整合篩檢系統，不用帶參數。', fields: [] },
+    { id: 'RapidResponsePlatformSearchCase', name: '北投通報：查詢個案',
+      desc: '北投通報前台的查詢個案頁。',
+      fields: [
+        { key: 'type', label: '通報類型', type: 'choice', options: [['0', '緊急通報'], ['1', '優化計畫通報'], ['2', '處置追蹤']] }
+      ],
+      sample: { type: '1' } },
+    { id: 'RapidResponsePlatformBackendEntry', name: '北投通報：後台入口',
+      desc: '北投通報平台的後台入口，參數可以不帶。',
+      fields: [
+        { key: 'c', label: '機構代碼', type: 'code', ph: '可以不填' }
+      ],
+      sample: { c: 'democloud' } },
+    { id: CUSTOM, name: '其他頁面（自己填 redirect）', custom: true,
+      desc: '清單裡沒有的頁面，自己填頁面名稱和參數。' }
+  ];
+
+  function $(id) { return document.getElementById(id); }
+  var form = $('form');
+  var liffInput = $('liffId');
+  var pageSelect = $('page');
+  var pageDesc = $('pageDesc');
+  var pageGroup = $('pageGroup');
+  var paramStep = $('paramStep');
+  var paramTitle = $('paramTitle');
+  var paramsBox = $('params');
+  var qaChannel = $('qaChannel');
+  var qaRows = $('qaRows');
+  var cuName = $('cuName');
+  var cuProps = $('cuProps');
+  var statusBox = $('status');
+  var results = $('results');
+  var outMeta = $('outMeta');
+  var copyAllBtn = $('copyAll');
+  var kindRadios = [].slice.call(document.querySelectorAll('input[name="kind"]'));
+
+  var fieldEls = {};   // fieldEls[頁面 id][key] = 輸入框
+  var current = [];    // 目前產生的連結，「複製全部」用
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function textInput(cls, placeholder) {
+    var i = el('input', 'inp ' + cls);
+    i.type = 'text';
+    i.placeholder = placeholder;
+    i.autocomplete = 'off';
+    i.spellcheck = false;
+    i.setAttribute('autocapitalize', 'off');
+    return i;
+  }
+
+  function pageById(id) {
+    for (var k = 0; k < PAGES.length; k++) if (PAGES[k].id === id) return PAGES[k];
+    return null;
+  }
+  function kind() {
+    var v = 'login';
+    kindRadios.forEach(function (r) { if (r.checked) v = r.value; });
+    return v;
+  }
+  function activePage() {
+    return kind() === 'quickauth' ? pageById('LiffQuickauth') : pageById(pageSelect.value);
+  }
+
+  /* ---------- 讀欄位 ---------- */
+
+  // 代碼、數字、LIFF ID：去掉頭尾空白，全形英數字（中文輸入法常打出來的）改成半形。關鍵字不經過這裡
+  function cleaned(input, out) {
+    var raw = input.value.trim();
+    var v = raw.normalize ? raw.normalize('NFKC').trim() : raw;
+    if (v !== raw) out.halfed = true;
+    return v;
+  }
+  // 只接受阿拉伯數字；開頭多餘的 0 去掉，JSON 的數字不能以 0 開頭
+  function intLiteral(v) {
+    return /^\d+$/.test(v) ? v.replace(/^0+(?=\d)/, '') : null;
+  }
+  function mark(input, level) {
+    input.classList.add(level === 'err' ? 'bad' : 'odd');
+    if (level === 'err') input.setAttribute('aria-invalid', 'true');
+  }
+  function checkCode(v, what, input, out) {
+    if (/^[A-Za-z0-9_-]+$/.test(v)) return;
+    out.warns.push(what + '「' + v + '」裡有英數字和 -、_ 以外的字（例如空白），請確認有沒有打錯');
+    mark(input, 'warn');
+  }
+
+  function readLiff(out) {
+    var s = cleaned(liffInput, out);
+    if (!s) { out.missing.push('LIFF ID'); return ''; }
+    var m = /^(?:https?:\/\/)?liff\.line\.me\/([^\/?#\s]+)([\s\S]*)$/i.exec(s) ||
+            /^line:\/\/app\/([^\/?#\s]+)([\s\S]*)$/i.exec(s);
+    var id = m ? m[1] : s;
+    if (m && m[2]) out.notes.push('貼上的是整段連結：只取 LIFF ID，後面原本的參數已忽略');
+    if (!/^\d+-[A-Za-z0-9]+$/.test(id)) {
+      out.warns.push('LIFF ID「' + id + '」看起來不太對：通常是「一串數字-一串英數字」，例如 1234567890-AbCdEfGh');
+      mark(liffInput, 'warn');
+    }
+    return id;
+  }
+
+  /* ---------- 組連結 ---------- */
+
+  function liffUrl(liffId, query) {
+    return LIFF_BASE + encodeURIComponent(liffId) + (query ? '?' + query : '');
+  }
+  function pageLink(liffId, redirect, props, title) {
+    return {
+      title: title,
+      meta: 'redirect=' + redirect,
+      props: props,
+      url: liffUrl(liffId, 'redirect=' + encodeURIComponent(redirect) + (props ? '&redirectProps=' + encodeURIComponent(props) : ''))
+    };
+  }
+
+  // 授權子機構、入群：一列一個連結
+  function buildQuickauth(out, liffId, k) {
+    var ch = cleaned(qaChannel, out);
+    if (!ch) out.missing.push('母機構代碼（channelOrgCode）');
+    else checkCode(ch, '母機構代碼', qaChannel, out);
+
+    var filled = 0, seen = {};
+    [].slice.call(qaRows.children).forEach(function (row, i) {
+      var n = i + 1;
+      var nameEl = row.querySelector('.c-name');
+      var codeEl = row.querySelector('.c-code');
+      var groupEl = row.querySelector('.c-group');
+      var name = nameEl.value.trim();
+      var org = cleaned(codeEl, out);
+      var grp = cleaned(groupEl, out);
+      if (!name && !org && !grp) return;     // 整列空白就跳過
+      filled++;
+
+      if (!org) { out.missing.push('第 ' + n + ' 列的機構代碼（orgCode）'); return; }
+      checkCode(org, '第 ' + n + ' 列的機構代碼', codeEl, out);
+      var gid = null;
+      if (grp) {
+        gid = intLiteral(grp);
+        if (gid == null) { out.errors.push('第 ' + n + ' 列的共照群組 ID 要填數字'); mark(groupEl, 'err'); return; }
+      }
+      var same = org + '|' + gid;
+      if (seen[same]) out.warns.push('第 ' + seen[same] + '、' + n + ' 列的機構代碼和群組 ID 一樣，會產生相同的連結');
+      else seen[same] = n;
+      if (!ch || !liffId) return;
+
+      var link = { title: name || org, meta: '授權 ' + org + '，' + (gid != null ? '入群 ' + gid : '不入群') };
+      if (k === 'login') {
+        // 照欄位順序自己組 JSON：數字不加引號
+        link.props = '{"channelOrgCode":' + JSON.stringify(ch) + ',"orgCode":' + JSON.stringify(org) +
+          (gid != null ? ',"patientGroupId":' + gid : '') + '}';
+        link.url = liffUrl(liffId, 'redirect=LiffQuickauth&redirectProps=' + encodeURIComponent(link.props));
+      } else {
+        link.url = liffUrl(liffId, 'channelOrgCode=' + encodeURIComponent(ch) + '&orgCode=' + encodeURIComponent(org) +
+          (gid != null ? '&patientGroupId=' + gid : ''));
+      }
+      out.links.push(link);
+    });
+    if (!filled) out.missing.push('至少一列機構代碼（orgCode）');
+  }
+
+  // PAGES 裡一般的頁面
+  function buildFields(out, liffId, page) {
+    var parts = [], ok = true, refs = fieldEls[page.id];
+    page.fields.forEach(function (f) {
+      var input = refs[f.key], key = JSON.stringify(f.key);
+      if (f.type === 'choice') { parts.push(key + ':' + input.value); return; }
+      if (f.type === 'str') {
+        var t = input.value.trim();
+        if (t) parts.push(key + ':' + JSON.stringify(t));
+        return;
+      }
+      var v = cleaned(input, out);
+      if (!v) return;
+      if (f.type === 'int') {
+        var num = intLiteral(v);
+        if (num == null) { out.errors.push(f.label + '（' + f.key + '）要填數字'); mark(input, 'err'); ok = false; return; }
+        parts.push(key + ':' + num);
+      } else {
+        checkCode(v, f.label, input, out);
+        parts.push(key + ':' + JSON.stringify(v));
+      }
+    });
+    if (!ok || !liffId) return;
+    out.links.push(pageLink(liffId, page.id, parts.length ? '{' + parts.join(',') + '}' : '', page.name));
+  }
+
+  // 去掉 JSON 字串以外的空白。先確認過是合法 JSON 才用；數字照原本的寫法（不經過 JSON.stringify）
+  function compactJson(src) {
+    var out = '', inStr = false, esc = false;
+    for (var k = 0; k < src.length; k++) {
+      var ch = src[k];
+      if (inStr) {
+        out += ch;
+        if (esc) esc = false;
+        else if (ch === '\\') esc = true;
+        else if (ch === '"') inStr = false;
+      } else if (ch === '"') {
+        inStr = true;
+        out += ch;
+      } else if (ch !== ' ' && ch !== '\t' && ch !== '\n' && ch !== '\r') {
+        out += ch;
+      }
+    }
+    return out;
+  }
+
+  // 其他頁面：自己填 redirect 和 JSON
+  function buildCustom(out, liffId) {
+    var ok = true;
+    var name = cleaned(cuName, out);
+    if (!name) {
+      out.missing.push('頁面名稱（redirect）');
+    } else if (!/^[A-Za-z][A-Za-z0-9]*$/.test(name)) {
+      out.errors.push('頁面名稱要填前端的頁面名稱，只有英文和數字，例如 CourseLandingPage；不是網址路徑');
+      mark(cuName, 'err');
+      ok = false;
+    } else {
+      var known = null;
+      PAGES.forEach(function (p) { if (!p.custom && p.id.toLowerCase() === name.toLowerCase()) known = p; });
+      if (known && known.id !== name) {
+        out.warns.push('大小寫和已知的頁面 ' + known.id + '（' + known.name + '）不一樣，前端會對不上');
+        mark(cuName, 'warn');
+      } else if (known) {
+        out.notes.push('這是已知的頁面「' + known.name + '」，也可以直接在上面的頁面選單選');
+      } else if (/^[a-z]/.test(name)) {
+        out.warns.push('頁面名稱通常是大寫開頭，大小寫要和前端完全一樣');
+        mark(cuName, 'warn');
+      }
+    }
+
+    var props = '', src = cuProps.value.trim();
+    if (src) {
+      var parsed;
+      try {
+        parsed = JSON.parse(src);
+      } catch (e) {
+        out.errors.push('頁面參數不是正確的 JSON' +
+          (/[“”„‟＂]/.test(src) ? '：引號要用半形的 "，不能用 “ ” 或全形引號' : '（' + e.message + '）'));
+        mark(cuProps, 'err');
+        ok = false;
+      }
+      if (ok && (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed))) {
+        out.errors.push('頁面參數要是用 { } 包起來的 JSON 物件');
+        mark(cuProps, 'err');
+        ok = false;
+      }
+      if (ok) {
+        props = compactJson(src);
+        if (props === '{}') { props = ''; out.notes.push('頁面參數是空的 { }，不帶進連結'); }
+        ID_KEYS.forEach(function (key) {
+          if (typeof parsed[key] === 'string' && /^\d+$/.test(parsed[key])) {
+            out.warns.push(key + ' 寫成了文字（有加引號）；ID 類的參數通常是數字，不加引號');
+            mark(cuProps, 'warn');
+          }
+        });
+      }
+    }
+    if (!ok || !name || !liffId) return;
+    out.links.push(pageLink(liffId, name, props, name));
+  }
+
+  /* ---------- 畫面 ---------- */
+
+  function touched() {
+    return [].some.call(form.querySelectorAll('input[type="text"],textarea'), function (x) { return x.value.trim() !== ''; });
+  }
+
+  function showStatus(out) {
+    if (!touched()) { statusBox.hidden = true; return; }
+    var items = [];
+    out.errors.forEach(function (m) { items.push(m); });
+    if (out.missing.length) items.push('還沒填：' + out.missing.join('、'));
+    out.warns.forEach(function (m) { items.push(m); });
+    out.notes.forEach(function (m) { items.push(m); });
+
+    var level = out.errors.length ? 'err' : out.missing.length || out.warns.length ? 'warn' : 'ok';
+    statusBox.className = 'status ' + level;
+    statusBox.textContent = '';
+    statusBox.hidden = false;
+    statusBox.appendChild(el('div', 'status-msg', out.links.length ? '已產生 ' + out.links.length + ' 個連結' : '還不能產生連結'));
+    if (items.length) {
+      var ul = el('ul');
+      items.forEach(function (m) { ul.appendChild(el('li', '', m)); });
+      statusBox.appendChild(ul);
+    }
+  }
+
+  function showLinks(links) {
+    current = links;
+    results.textContent = '';
+    links.forEach(function (l) {
+      var card = el('article', 'link');
+      var head = el('div', 'link-head');
+      head.appendChild(el('h3', 'link-title', l.title));
+      head.appendChild(el('span', 'link-meta', l.meta));
+      card.appendChild(head);
+      card.appendChild(el('div', 'url', l.url));
+      if (l.props) {
+        var p = el('div', 'props', 'redirectProps：');
+        p.appendChild(el('code', '', l.props));
+        card.appendChild(p);
+      }
+      var acts = el('div', 'link-actions');
+      var copy = el('button', links.length === 1 ? 'btn primary' : 'btn', '複製連結');
+      copy.type = 'button';
+      copy.addEventListener('click', function () {
+        copyText(l.url, links.length === 1 ? '已複製連結' : '已複製「' + l.title + '」的連結');
+      });
+      var open = el('a', 'btn', '開啟');
+      open.href = l.url;
+      open.target = '_blank';
+      open.rel = 'noopener';
+      acts.appendChild(copy);
+      acts.appendChild(open);
+      card.appendChild(acts);
+      results.appendChild(card);
+    });
+    outMeta.textContent = links.length ? links.length + ' 個連結' : '';
+    copyAllBtn.hidden = links.length < 2;
+  }
+
+  function render() {
+    [].slice.call(form.querySelectorAll('.bad,.odd')).forEach(function (x) {
+      x.classList.remove('bad', 'odd');
+      x.removeAttribute('aria-invalid');
+    });
+
+    var k = kind(), page = activePage();
+    pageGroup.hidden = k === 'quickauth';
+    paramStep.textContent = k === 'quickauth' ? '2' : '3';
+    paramTitle.textContent = k === 'quickauth' ? '授權子機構、入群' : '頁面參數';
+    [].slice.call(paramsBox.querySelectorAll('.page-params')).forEach(function (s) { s.hidden = s.dataset.page !== page.id; });
+    pageDesc.textContent = page.desc;
+    if (!page.custom) {
+      pageDesc.appendChild(document.createTextNode(' redirect：'));
+      pageDesc.appendChild(el('code', '', page.id));
+    }
+
+    var out = { links: [], errors: [], warns: [], notes: [], missing: [], halfed: false };
+    var liffId = readLiff(out);
+    if (page.quickauth) buildQuickauth(out, liffId, k);
+    else if (page.custom) buildCustom(out, liffId);
+    else buildFields(out, liffId, page);
+    if (out.halfed) out.notes.push('全形的英數字已改成半形');
+
+    showLinks(out.links);
+    showStatus(out);
+  }
+
+  /* ---------- 授權子機構的列 ---------- */
+
+  function addRow(v) {
+    v = v || {};
+    var row = el('div', 'org-row');
+    var name = textInput('c-name', '名稱（選填）');
+    var code = textInput('mono c-code', '機構代碼');
+    var group = textInput('mono c-group', '群組 ID（選填）');
+    name.setAttribute('aria-label', '名稱');
+    code.setAttribute('aria-label', '機構代碼 orgCode');
+    group.setAttribute('aria-label', '共照群組 ID patientGroupId');
+    group.inputMode = 'numeric';
+    name.value = v.name || '';
+    code.value = v.code || '';
+    group.value = v.group || '';
+    var del = el('button', 'btn icon-btn', '×');
+    del.type = 'button';
+    del.title = '刪除這一列';
+    del.setAttribute('aria-label', '刪除這一列');
+    del.addEventListener('click', function () {
+      if (qaRows.children.length > 1) row.remove();
+      else { name.value = code.value = group.value = ''; name.focus(); }
+      render();
+    });
+    row.appendChild(name);
+    row.appendChild(code);
+    row.appendChild(group);
+    row.appendChild(del);
+    qaRows.appendChild(row);
+    return row;
+  }
+  function setRows(list) {
+    qaRows.textContent = '';
+    list.forEach(function (v) { addRow(v); });
+  }
+
+  // 在列裡按 Enter：最後一列就新增一列，其他列就跳到下一列的同一欄
+  qaRows.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || e.isComposing || !e.target.classList.contains('inp')) return;
+    e.preventDefault();
+    var row = e.target.closest('.org-row');
+    var col = e.target.classList.contains('c-code') ? '.c-code' : e.target.classList.contains('c-group') ? '.c-group' : '.c-name';
+    var next = row.nextElementSibling;
+    if (next) next.querySelector(col).focus();
+    else { addRow().querySelector('.c-name').focus(); render(); }
+  });
+
+  /* ---------- 複製、提示 ---------- */
+
+  var toastTimer = 0;
+  function toast(message) {
+    var t = $('toast');
+    if (!t) {
+      t = el('div');
+      t.id = 'toast';
+      t.setAttribute('role', 'status');
+      document.body.appendChild(t);
+      t.offsetWidth;   // 先排版一次，第一次出現才有淡入
+    }
+    t.textContent = message;
+    t.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('on'); }, 2000);
+  }
+
+  function legacyCopy(text) {
+    var ta = el('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+    return ok;
+  }
+  function copyText(text, done) {
+    function fallback() {
+      toast(legacyCopy(text) ? done : '複製失敗，請在連結上點一下全選後按 Ctrl + C');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast(done); }, fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  /* ---------- 按鈕 ---------- */
+
+  var actions = {
+    sample: function () {
+      var page = activePage();
+      if (!liffInput.value.trim()) liffInput.value = SAMPLE_LIFF;
+      if (page.quickauth) {
+        qaChannel.value = 'democloud';
+        setRows([
+          { name: '示範里活動中心', code: 'DEMO01' },
+          { name: '示範社區據點', code: 'DEMO02', group: '12345' },
+          { name: '母機構的共照群組', code: 'democloud', group: '67890' }
+        ]);
+      } else if (page.custom) {
+        cuName.value = 'HealthForm';
+        cuProps.value = '{"orgId":1001,"search":"睡眠"}';
+      } else if (page.sample) {
+        for (var key in page.sample) fieldEls[page.id][key].value = page.sample[key];
+      }
+      render();
+    },
+    clear: function () {
+      [].forEach.call(form.querySelectorAll('input[type="text"],textarea'), function (x) { x.value = ''; });
+      [].forEach.call(paramsBox.querySelectorAll('select'), function (s) { s.selectedIndex = 0; });
+      setRows([{}]);
+      render();
+      liffInput.focus();
+    },
+    addRow: function () {
+      addRow().querySelector('.c-name').focus();
+      render();
+    },
+    copyAll: function () {
+      copyText(current.map(function (l) { return l.title + '（' + l.meta + '）\n' + l.url; }).join('\n\n'),
+        '已複製 ' + current.length + ' 個連結');
+    }
+  };
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]');
+    if (b && actions[b.dataset.act]) actions[b.dataset.act]();
+  });
+
+  /* ---------- 初始化 ---------- */
+
+  // 頁面選單，以及一般頁面的參數欄位
+  PAGES.forEach(function (p) {
+    pageSelect.appendChild(new Option(p.name, p.id));
+    if (p.quickauth || p.custom) return;
+    var box = el('div', 'page-params');
+    box.dataset.page = p.id;
+    fieldEls[p.id] = {};
+    if (!p.fields.length) box.appendChild(el('p', 'hint', '這個頁面不用帶參數，填好 LIFF ID 就有連結。'));
+    p.fields.forEach(function (f) {
+      var id = 'f-' + p.id + '-' + f.key;
+      var field = el('div', 'field');
+      var lbl = el('label', 'lbl', f.label + ' ');
+      lbl.htmlFor = id;
+      lbl.appendChild(el('span', 'key', f.key));
+      if (f.type !== 'choice') lbl.appendChild(el('span', 'opt', '選填'));
+      var input;
+      if (f.type === 'choice') {
+        input = el('select', 'inp');
+        f.options.forEach(function (o) { input.appendChild(new Option(o[1] + '（' + o[0] + '）', o[0])); });
+      } else {
+        input = textInput(f.type === 'str' ? '' : 'mono', f.ph || '');
+        if (f.type === 'int') input.inputMode = 'numeric';
+      }
+      input.id = id;
+      field.appendChild(lbl);
+      field.appendChild(input);
+      box.appendChild(field);
+      fieldEls[p.id][f.key] = input;
+    });
+    if (p.fields.some(function (f) { return f.type !== 'choice'; })) {
+      box.appendChild(el('p', 'hint', '不需要的欄位留白，就不會帶進連結。'));
+    }
+    paramsBox.appendChild(box);
+  });
+
+  form.addEventListener('input', render);
+  form.addEventListener('change', render);
+  setRows([{}]);
+
+  // file:// 下瀏覽器不會自動載入目錄裡的 index.html，本機直接開檔時把結尾是 / 的相對連結補上
+  if (location.protocol === 'file:') {
+    [].forEach.call(document.querySelectorAll('a[href^="./"],a[href^="../"]'), function (a) {
+      var href = a.getAttribute('href');
+      if (href.slice(-1) === '/') a.setAttribute('href', href + 'index.html');
+    });
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
