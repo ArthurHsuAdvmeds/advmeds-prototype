@@ -4,7 +4,8 @@
   .tool/.venv/Scripts/python.exe -I .claude/skills/push-live/scripts/wait_live.py --path spec/flow_que/ --expect "這次改的一段文字"
 
   --path    要確認的頁面（repo 內路徑，資料夾結尾加 /）；可給多次
-  --expect  線上檔案裡必須出現的文字（挑這次新加、舊版沒有的字串）；可給多次
+  --expect  線上檔案裡必須出現的文字（挑這次新加、舊版沒有的字串）；可給多次。
+            個數和 --path 相同時依序配對（第 1 個 --expect 對第 1 個 --path），否則每一頁都要找到全部 --expect
   --sha     要等的 commit（預設 HEAD）
   --timeout 最多等幾秒（預設 600）
 
@@ -129,15 +130,21 @@ def main():
     ap.add_argument("--timeout", type=int, default=600)
     a = ap.parse_args()
 
-    sha = a.sha or git("rev-parse", "HEAD")[0]
+    sha, code = git("rev-parse", "--verify", (a.sha or "HEAD") + "^{commit}")  # 短 SHA 也展開成完整的，才比對得到
+    if code != 0:
+        sys.exit(f"找不到 commit：{a.sha}")
     remote_has, _ = git("branch", "-r", "--contains", sha)
     if "origin/main" not in remote_has:
         sys.exit(f"origin/main 還沒有 {sha[:7]}：先 git push origin main")
     owner, repo = owner_repo()
     deadline = time.time() + a.timeout
     ok = wait_deploy(owner, repo, sha, deadline)
-    for path in a.path if ok else []:
-        ok = check_live(owner, repo, path, a.expect, min(deadline, time.time() + 120)) and ok
+    if a.expect and len(a.expect) == len(a.path):
+        checks = [(p, [e]) for p, e in zip(a.path, a.expect)]
+    else:
+        checks = [(p, a.expect) for p in a.path]
+    for path, expects in checks if ok else []:
+        ok = check_live(owner, repo, path, expects, min(deadline, time.time() + 120)) and ok
     if ok and a.path:
         print("瀏覽器還看到舊畫面多半是快取（Pages 快取 10 分鐘）：Ctrl+F5；載入共用 CSS／JS 的頁面記得換 ?v=")
     sys.exit(0 if ok else 1)

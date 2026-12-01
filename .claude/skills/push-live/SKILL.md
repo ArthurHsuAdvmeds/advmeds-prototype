@@ -35,7 +35,8 @@ description: 把 advmeds-prototype 的修改 commit、push 到 main，等 GitHub
 ```
 
 - 等這個 commit 的「Deploy GitHub Pages」完成（約 1 分鐘）；連續 push 時舊的部署會被取消，腳本改等包含它的較新部署。
-- 接著加時間戳抓線上檔案，直到 `--expect` 的文字出現。挑這次才有的字串（新文案、新常數名、新版本號）。`--path`、`--expect` 都可給多次。
+- 接著加時間戳抓線上檔案，直到 `--expect` 的文字出現。挑這次才有的字串（新文案、新常數名、新版本號）。
+  `--path`、`--expect` 都可給多次；兩者個數相同時依序配對，例 `--path ops_qrcode/ --expect "原型總覽" --path CLAUDE.md --expect "口語對照"`。
 - 回報使用者：部署結果與線上網址 `https://arthurhsuadvmeds.github.io/advmeds-prototype/<資料夾>/`。
 
 ## 使用者說線上看不到
