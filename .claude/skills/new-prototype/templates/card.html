@@ -1,0 +1,27 @@
+<!--
+  根目錄 index.html（總覽頁）的一張卡片。貼進對應客戶的 <section> 裡、<div class="grid"> 之下其他 .card 旁邊。
+  - 圖示：24×24 viewBox、stroke="currentColor" 的線條圖示，可從同區其他卡片挑相近的改。
+  - 標題連到資料夾（結尾 /，相對路徑 ./）；說明一兩句，講使用者看得到的功能，結尾註明資料是虛構的。
+  - 多頁才需要 <nav class="chips">；只有一頁就整段刪掉。版本、子頁、可直接分享的狀態（#note、?preview=ios）都可以做成 chip。
+  - 舊版加 class="card legacy" 與 <span class="badge">舊版</span>；其他標記（復刻、多語）也用 badge。
+  - 頁首的「N 個原型」會自動算，不用改。
+-->
+      <div class="card">
+        <div class="row">
+          <div class="icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" stroke-width="2"/>
+            </svg>
+          </div>
+          <div class="body">
+            <div class="title"><a class="main" href="./資料夾/">卡片標題</a></div>
+            <div class="desc">一兩句說明這個原型做了什麼、和正式系統差在哪；畫面上的資料都是虛構的。</div>
+          </div>
+          <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <nav class="chips" aria-label="卡片標題頁面">
+          <a href="./資料夾/front/">子頁一</a>
+          <a href="./資料夾/back/">子頁二</a>
+        </nav>
+        <div class="foot"><code>資料夾/</code></div>
+      </div>

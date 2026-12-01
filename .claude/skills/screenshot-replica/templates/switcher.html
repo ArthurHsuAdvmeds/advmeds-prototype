@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>功能名稱 — 通報前臺／後臺原型</title>
+<!--
+  切換瀏覽頁（照 spec/tsghb_doctor_sub/、spec/tsghb_commend/）：上方切「通報前臺／後臺」與「電腦／手機」，下方 iframe 顯示頁面。
+  - 狀態記在網址 #：#front、#back、#front/mobile、#back/mobile，可以直接分享。
+  - 只切寬度時不重新載入 iframe，做到一半的操作會留著；視窗 ≤700px 時不顯示「電腦／手機」。
+  - iframe 路徑一定寫到 index.html（file:// 開才載得進來）。
+  - front／back 有改就換 ?v=（這頁四處：PAGES 兩個、iframe 的 src、開新分頁的 href），
+    用 .claude/skills/push-live/scripts/bump_version.py 一次換。
+  要改的地方：<title>、h1、.sub、按鈕文字、PAGES。
+-->
+<style>
+  :root{
+    --teal-50:#D0FCF9;--teal-300:#19AAD1;--teal-500:#1285B3;--teal-700:#0C6496;
+    --grey-0:#FFFFFF;--grey-100:#F0F0F0;--grey-200:#E0E0E0;--grey-700:#666666;--grey-900:#333333;
+    --radius-md:4px;
+    --shadow-card:0px 4px 6px -4px rgba(0,0,0,.1),0px 10px 15px -3px rgba(0,0,0,.1);
+    --font-body:"Noto Sans TC",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Microsoft JhengHei",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;display:flex;flex-direction:column;background:var(--grey-100);color:var(--grey-900);font-family:var(--font-body)}
+
+  .bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px 16px;background:var(--grey-0);box-shadow:inset 0 -1px 0 var(--grey-200)}
+  .bar-title{flex:1;min-width:220px}
+  h1{margin:0;font-size:16px;line-height:1.4;font-weight:700}
+  .sub{margin:2px 0 0;font-size:12px;line-height:1.5;color:var(--grey-700)}
+  .seg{display:inline-flex;padding:3px;border-radius:6px;background:var(--grey-100)}
+  .seg button{height:30px;padding:0 14px;border:0;border-radius:var(--radius-md);background:transparent;font:inherit;font-size:14px;color:var(--grey-700);cursor:pointer}
+  .seg button:hover{color:var(--grey-900)}
+  .seg button[aria-pressed="true"]{background:var(--teal-300);color:var(--grey-0);font-weight:700}
+  .seg button:focus-visible,.open:focus-visible{outline:2px solid var(--teal-700);outline-offset:2px}
+  .open{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:var(--radius-md);box-shadow:inset 0 0 0 1px var(--teal-300);color:var(--teal-500);font-size:14px;text-decoration:none}
+  .open:hover{background:var(--teal-50)}
+
+  .stage{flex:1;min-height:0;display:flex;justify-content:center}
+  .stage iframe{display:block;width:100%;height:100%;border:0;background:var(--grey-0)}
+  .stage[data-device="mobile"]{padding:20px 16px}
+  .stage[data-device="mobile"] iframe{width:375px;max-width:100%;max-height:812px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--grey-200),var(--shadow-card)}
+  @media (max-width:700px){
+    .seg--device{display:none}
+    .stage[data-device="mobile"]{padding:0}
+    .stage[data-device="mobile"] iframe{width:100%;max-height:none;border-radius:0;box-shadow:none}
+  }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="bar-title">
+    <h1>功能名稱 — 通報前臺／後臺</h1>
+    <p class="sub">客戶與平台名稱｜一句話說明兩頁各是什麼。</p>
+  </div>
+  <div class="seg" role="group" aria-label="頁面">
+    <button type="button" data-page="front">通報前臺</button>
+    <button type="button" data-page="back">後臺</button>
+  </div>
+  <div class="seg seg--device" role="group" aria-label="裝置寬度">
+    <button type="button" data-device="desktop">電腦</button>
+    <button type="button" data-device="mobile">手機</button>
+  </div>
+  <a class="open" id="open" href="./front/index.html?v=20260101" target="_blank" rel="noopener">
+    開新分頁
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+  </a>
+</header>
+
+<main class="stage" id="stage" data-device="desktop">
+  <iframe id="view" title="通報前臺" src="./front/index.html?v=20260101"></iframe>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  // 路徑寫到 index.html，本機用 file:// 開也能載入。要直接開在某個分頁就在後面加 #（例：back/index.html?v=…#note）
+  var PAGES = {
+    front: { src: "./front/index.html?v=20260101", title: "通報前臺" },
+    back: { src: "./back/index.html?v=20260101", title: "後臺" }
+  };
+
+  var stage = document.getElementById("stage");
+  var view = document.getElementById("view");
+  var open = document.getElementById("open");
+  var state = { page: "front", device: "desktop" };
+
+  // 網址 # 記住目前看的頁面與寬度，例如 #back/mobile；格式不對就維持原狀
+  function readHash() {
+    var m = /^#(front|back)(?:\/(desktop|mobile))?$/.exec(location.hash);
+    if (!m) return;
+    state.page = m[1];
+    state.device = m[2] || "desktop";
+  }
+
+  function render() {
+    var page = PAGES[state.page];
+    // 只切寬度時不要重設 src，頁面上做到一半的操作才不會被重新載入清掉
+    if (view.getAttribute("src") !== page.src) view.setAttribute("src", page.src);
+    view.title = page.title;
+    open.href = page.src;
+    stage.setAttribute("data-device", state.device);
+    document.querySelectorAll(".seg button").forEach(function (btn) {
+      var on = btn.getAttribute("data-page") === state.page || btn.getAttribute("data-device") === state.device;
+      btn.setAttribute("aria-pressed", String(on));
+    });
+  }
+
+  document.querySelectorAll(".seg button").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      state.page = btn.getAttribute("data-page") || state.page;
+      state.device = btn.getAttribute("data-device") || state.device;
+      history.replaceState(null, "", "#" + state.page + (state.device === "mobile" ? "/mobile" : ""));
+      render();
+    });
+  });
+
+  window.addEventListener("hashchange", function () { readHash(); render(); });
+  readHash();
+  render();
+})();
+</script>
+</body>
+</html>

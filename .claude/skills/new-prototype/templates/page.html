@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>功能名稱 — 平台或客戶名稱</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<!-- 需要圖示時（正式後臺用的是 Font Awesome 6）：
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.2/css/all.min.css"> -->
+<style>
+  /* 這頁做什麼、依據什麼（截圖／設計稿／使用者口述），使用者要求的調整寫在這裡一兩行。 */
+  :root {
+    /* 設計 token（與 dc-runtime 頁的 :root 相同，用不到的可刪） */
+    --grey-0: #FFFFFF; --grey-50: #FAFAFA; --grey-100: #F0F0F0; --grey-200: #E0E0E0; --grey-300: #D8D8D8;
+    --grey-400: #C4C4C4; --grey-500: #9E9E9E; --grey-600: #818181; --grey-700: #666666; --grey-800: #3E3E3E; --grey-900: #333333;
+    --teal-50: #D0FCF9; --teal-100: #71E8F1; --teal-300: #19AAD1; --teal-500: #1285B3; --teal-700: #0C6496;
+    --green-50: #F0FBD7; --green-100: #C3EC85; --green-300: #7BC235; --green-500: #5FA626; --green-700: #478B1A;
+    --orange-50: #FEF3D4; --orange-100: #FDCF7F; --orange-300: #FB9B2A; --orange-500: #D77A1E; --orange-700: #B45C15;
+    --red-50: #FDE7DB; --red-100: #F7A493; --red-300: #E54B4B; --red-500: #C43643; --red-700: #A4253B;
+
+    /* 截圖取色、設計 token 裡沒有的放這裡，並註明出處 */
+
+    --font-body: "Noto Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Microsoft JhengHei", sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--grey-50); color: var(--grey-900);
+    font-family: var(--font-body); font-size: 14px; line-height: 1.5;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  [hidden] { display: none !important; }
+  .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  :focus-visible { outline: 2px solid var(--teal-500); outline-offset: 2px; }
+
+  .page { max-width: 1200px; margin: 0 auto; padding: 24px 16px; }
+  .page-title { margin: 0 0 16px; font-size: 24px; line-height: 1.4; }
+
+  /* ---------- 手機（≤760px，375、320 寬都不可以左右捲） ---------- */
+  @media (max-width: 760px) {
+    .page { padding: 16px 12px; }
+    .page-title { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<main class="page">
+  <h1 class="page-title">功能名稱</h1>
+  <div id="app"></div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- 資料（全部虛構；repo 是公開的） ----------
+  var RECORDS = [
+    { name: "王小美", date: "2026/11/20" }
+  ];
+
+  // ---------- 畫面 ----------
+  var app = document.getElementById("app");
+
+  function render() {
+    app.textContent = "";
+    RECORDS.forEach(function (r) {
+      var row = document.createElement("p");
+      row.textContent = r.date + "　" + r.name;   // 使用者輸入的內容一律用 textContent，不用 innerHTML
+      app.appendChild(row);
+    });
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>

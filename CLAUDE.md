@@ -42,7 +42,28 @@ push 到 `main` 後由 GitHub Actions 原樣部署到 GitHub Pages，**沒有任
 
 **有子文件的資料夾，動手前先讀該資料夾的 CLAUDE.md / README.md**，裡面有判定邏輯、版面規格、打包方式等細節，以子文件為準。
 
-根目錄另有 `精神醫療通報平台-醫師院會demo簡報0907.pdf`（總覽頁有連結）與 `參考暫存.csv`，兩者都會被公開部署。
+根目錄另有 `精神醫療通報平台-醫師院會demo簡報0907.pdf`（總覽頁有連結）、`參考暫存.csv` 與 `picture/`（單張圖片寄放，repo 內沒有頁面引用），都會被公開部署。
+
+### 口語對照
+
+使用者的說法 → 位置。對不上或不確定時用 `find-content` skill（`repo_map.py 關鍵字` 會即時列出頁面與規格文件裡的相關行）。
+
+| 說法 | 指的是 |
+| --- | --- |
+| 總目錄、總覽頁 | 根目錄 `index.html`；新增原型、子頁、版本或搬家都要補卡片或 chips |
+| 北投、三總 | 三軍總醫院北投分院：`tsghb-*/` 與 `spec/tsghb_*/` |
+| 儀表板 | 三總北投 `tsghb-dashboard/`（最新 `v8/`，真實資料版 `real-data/20261103/`）；沙崙的是 `spec/SSEGSC_dashboard/`（復刻版） |
+| 入口頁、Landing page | `tsghb-landing-page/<role>/`（舊的 `tsghb-doctor-landing-page/` 不改）；快速通報的入口頁是 `tsghb-quick-report/` 的 `#/` |
+| 通報前臺／後臺 | `spec/tsghb_doctor_sub/`（次專科、市話分機）與 `spec/tsghb_commend/`（備註）的 `front/`、`back/`；資料夾根的 `index.html` 是切換瀏覽頁 |
+| 進度欄、填寫紀錄 | `spec/flow_que/` |
+| 快速通報 | `tsghb-quick-report/`（流程 `design/.flow`） |
+| 肌少症、ICOPE | `spec/nhri_ms/`、`spec/nhri_elearing*/` |
+| QR code | 兩個不同的工具：`mphr-line-generator/` 產生要做成 QR Code 的 LINE 連結（commit 叫它「QR CODE 產生器」）；`ops_qrcode/` 是維運用的 QR Code SVG 轉 PNG。先確認是哪個 |
+| 小工具 | `small_tool/`（JSON、URL、Unicode、網址偽裝字元） |
+| 流程圖、FlowScript | `flow-chart/`；快速通報的流程檔是 `tsghb-quick-report/design/.flow` |
+| 附圖、參考圖 | 使用者給的正式系統截圖，含個資：放 `ref/` 並列入 `.gitignore`，不進 repo |
+| 爆版、跑版 | 左右捲、文字被切、元素重疊 → `verify-page` skill |
+| 推、push、commit | commit 並推上 `main`、確認線上 → `push-live` skill |
 
 ---
 
@@ -57,19 +78,22 @@ push 到 `main` 後由 GitHub Actions 原樣部署到 GitHub Pages，**沒有任
 - 每層網址都要有 `index.html`；資料夾名稱用小寫英數 + 連字號（既有的 `orgMag/`、`nhri_ms` 等例外不要改名，會斷掉已發出的連結）。
 - 圖片等資產放在該原型資料夾底下，**不要跨專案資料夾引用檔案**（`tsghb-landing-page/` 內各角色共用 `assets/` 是例外）。
 - 同一原型的新版本用子資料夾（`v1/`、`v2/`…），不要開新的專案資料夾。
-- 改完用瀏覽器實際開啟確認畫面，並檢查 console 無錯誤。
+- 改完用瀏覽器實際開啟確認畫面，並檢查 console 無錯誤（`verify-page` skill 的 `check_page.py` 一次看多種寬度）。
 
 ### 新增原型
 
 1. 根目錄開新資料夾，放 `index.html`。
 2. 在根目錄 [index.html](index.html) 對應客戶的 `<section>` 裡複製一張 `.card`，改標題、說明與路徑（頁首原型數量會自動計算）。
-3. 若原型有非顯而易見的規則（判定邏輯、門檻、打包流程），在該資料夾寫一份 CLAUDE.md。
+3. 在本文件第 1 節的地圖加一列。
+4. 若原型有非顯而易見的規則（判定邏輯、門檻、打包流程），在該資料夾寫一份 CLAUDE.md。
+
+樣板與完整檢查見 `new-prototype` skill；照正式系統截圖仿製的見 `screenshot-replica` skill。
 
 ### 大檔案
 
 `tsghb-dashboard/v*/index.html`（約 0.8–2.7 MB、兩萬多行）、dc-runtime 系列頁面（約 0.35–0.7 MB）都很大：
 
-- **不要整份 Read**，先用 Grep 找到區段（例如常數 `GEO_*`、`EFF_*`、`OUTCOME_*`、`BASIC_*`，或 `<script id="v…">` 補丁區塊）再局部讀取與 Edit。
+- **不要整份 Read**，先用 `find-content` skill 的 `outline.py` 列出 `<style>`／`<script>` 區塊與起訖行號，或 Grep 找到區段（例如常數 `GEO_*`、`EFF_*`、`OUTCOME_*`、`BASIC_*`，或 `<script id="v…">` 補丁區塊），再局部讀取與 Edit。
 - dashboard 各版是逐版疊加修改而來，後段有多個 `<script id="vNN-…">` 覆寫前面的行為；改功能時要確認最後生效的是哪一段。
 
 ### dc-runtime 頁面
@@ -79,6 +103,7 @@ push 到 `main` 後由 GitHub Actions 原樣部署到 GitHub Pages，**沒有任
 - `window.__resources` 不可移除（React 靠它從本地 `assets/js/` 載入）。
 - `{{ 變數 }}` 只能綁 `renderVals()` 回傳的頂層鍵；顏色一律用 `:root` 設計 token，不寫死色碼。
 - 這些頁面原本是匯出工具產生的 base64 單檔 bundle，已拆成資產資料夾；若重新匯出會蓋回打包版，需要再拆一次。
+- 樣板陷阱（`sc-camel-src`、布林屬性、`<sc-raw-select>`…）與規格下載包 zip 的重打方式見 `dc-runtime` skill。
 
 ---
 
@@ -102,5 +127,25 @@ push 到 `main` 後由 GitHub Actions 原樣部署到 GitHub Pages，**沒有任
 - **不要修改 `.github/workflows/pages.yml`**，除非使用者明確要求。
 - Commit message 用繁體中文，開頭標示專案資料夾與版本，描述改了什麼，例如：
   `tsghb-dashboard v4 區域分布圖新增初評風險等級過濾開關`。
-- 環境是 Windows；沒有 `zip` 指令，打包用 PowerShell `System.IO.Compression`（zip 內路徑用 `/`）。
+- 只 `git add` 這次自己改的路徑，不要 `git add -A`：可能有其他工作階段同時在改同一個 repo。
+- push 後用 `push-live` skill 的 `wait_live.py` 等部署完成並確認線上內容；載入共用 CSS／JS 或 iframe 的頁面，改了先用 `bump_version.py` 換 `?v=`。
+- 環境是 Windows；沒有 `zip` 指令，打包用 PowerShell `System.IO.Compression`（zip 內路徑用 `/`，`dc-runtime` skill 有 `make_zip.ps1`）。
+- Python 只用 `.tool/` 的 uv 環境（`.tool/.venv/Scripts/python.exe -I`，見 `verify-page` skill），沒有 Node。
 - 上線後看到舊畫面時先 `Ctrl` + `F5` 排除快取。
+
+---
+
+## 5. 共用流程（skills，在 `.claude/skills/`）
+
+做這些事之前先載入對應的 skill，裡面有步驟、腳本與樣板：
+
+| skill | 什麼時候用 |
+| --- | --- |
+| `find-content` | 不確定功能在哪；要改大檔前先列區塊與行號（`repo_map.py`、`outline.py`） |
+| `new-prototype` | 新增原型、子頁、版本或搬資料夾：頁面樣板、總覽頁卡片、地圖列、子文件樣板 |
+| `screenshot-replica` | 照正式系統截圖或設計稿仿製再改規格：量尺寸與取色（`img_tool.py`）、前後臺切換瀏覽頁樣板 |
+| `dc-runtime` | 改 dc-runtime＋React 頁面；重打規格下載包（`make_zip.ps1`） |
+| `verify-page` | 改完在本機開頁：多寬度截圖、console、爆版、對照截圖（`check_page.py`） |
+| `push-live` | commit、push、等部署、確認線上（`bump_version.py`、`wait_live.py`） |
+
+流程或慣例改了就改對應的 skill（`SKILL.md` 或腳本），不要只留在對話或 memory 裡。
