@@ -14,7 +14,7 @@ mPHR LINE 連結產生器：給行銷同仁用，把在 mPHR 後台查到的參�
 
 - `redirect` 是前端的頁面名稱，不是網址路徑；大寫開頭，大小寫要完全一樣（`integratedHealthCheckUpCYI` 開不起來，要寫 `IntegratedHealthCheckUpCYI`）。
 - 頁面參數一律寫進 `redirectProps`。直接接在連結後面不會傳到頁面：授權子機構實測過，加入 LINE 正常，但沒有授權。
-- `redirectProps` 是 JSON 再用 `encodeURIComponent` 編碼。ID 類（`orgId`、`categoryId`、`patientGroupId`、`type`）是數字，不加引號；沒有參數就不帶 `redirectProps`。
+- `redirectProps` 是 JSON 再用 `encodeURIComponent` 編碼。ID 類（`orgId`、`categoryId`、`patientGroupId`、`type`、`formCategory`）是數字，不加引號；`formGid` 是 GUID，要加引號；沒有參數就不帶 `redirectProps`。
 - 授權子機構、入群（`LiffQuickauth`）：
   - `orgCode` 通常是子機構，也可以和 `channelOrgCode` 一樣。
   - 不帶 `patientGroupId` 就只授權、不入群。
@@ -22,11 +22,11 @@ mPHR LINE 連結產生器：給行銷同仁用，把在 mPHR 後台查到的參�
 
 ## LIFF 類型清單（`PAGES`）
 
-`index.html` 的 `PAGES` 是「LIFF 類型」下拉選單的選項：`id` 就是 `redirect` 的值（選單上顯示成「中文名稱（id）」），`fields` 是 `redirectProps` 的欄位，依序組成 JSON。新的 LIFF 類型加進 `PAGES` 即可；欄位型別有 `int`（數字）、`code`（英數代碼）、`str`（文字，照原樣）、`choice`（從選項選一個數字）。
+`index.html` 的 `PAGES` 是「LIFF 類型」下拉選單的選項：`id` 就是 `redirect` 的值（選單上顯示成「中文名稱（id）」），`fields` 是 `redirectProps` 的欄位，依序組成 JSON。新的 LIFF 類型加進 `PAGES` 即可；欄位型別有 `int`（數字）、`code`（英數代碼）、`guid`（GUID，字串，格式不對只警告）、`str`（文字，照原樣）、`choice`（從選項選一個數字）。欄位加 `req: true` 是必填：沒填就不產生連結。
 
 授權子機構（一列一個連結）和「其他頁面」（自己填 `redirect` 和 JSON）是特例，欄位寫在 HTML 裡。
 
-各頁面的欄位哪些必填，平台沒講明，一般頁面的欄位都當選填，留白就不帶。頁面的中文名稱和說明是依 `redirect` 名稱判斷的，實際以前端為準。
+各頁面的欄位哪些必填，平台沒講明，一般頁面的欄位都當選填，留白就不帶。例外是填寫表單（`FormResponse`）：`formGid`、`formCategory` 都設成必填，因為沒有 `formGid` 就不知道開哪一份表單；兩個都必填是照使用者給的範例連結判斷的。頁面的中文名稱和說明是依 `redirect` 名稱判斷的，實際以前端為準。
 
 ## 實作注意
 
@@ -45,3 +45,4 @@ mPHR LINE 連結產生器：給行銷同仁用，把在 mPHR 後台查到的參�
 | 授權子機構：`democloud`、`DEMO02`、群組 `12345` | `%7B%22channelOrgCode%22%3A%22democloud%22%2C%22orgCode%22%3A%22DEMO02%22%2C%22patientGroupId%22%3A12345%7D` |
 | 授權子機構：`democloud`、`DEMO01`、不填群組 | `%7B%22channelOrgCode%22%3A%22democloud%22%2C%22orgCode%22%3A%22DEMO01%22%7D` |
 | 課程頁：`orgId` 1001、`search` 運動、`categoryId` 20 | `%7B%22orgId%22%3A1001%2C%22search%22%3A%22%E9%81%8B%E5%8B%95%22%2C%22categoryId%22%3A20%7D` |
+| 填寫表單：`formGid` 3f2a9c1e-5b7d-4e8a-9c6f-1a2b3c4d5e6f、`formCategory` 11 | `%7B%22formGid%22%3A%223f2a9c1e-5b7d-4e8a-9c6f-1a2b3c4d5e6f%22%2C%22formCategory%22%3A11%7D` |

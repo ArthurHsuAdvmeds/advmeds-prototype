@@ -308,15 +308,16 @@
   var LIFF_BASE = 'https://liff.line.me/';
   var CUSTOM = '__custom';
   var SAMPLE_LIFF = '1234567890-AbCdEfGh';                       // 虛構的
-  var ID_KEYS = ['orgId', 'categoryId', 'patientGroupId', 'type']; // 平台用數字的參數
+  var ID_KEYS = ['orgId', 'categoryId', 'patientGroupId', 'type', 'formCategory']; // 平台用數字的參數
 
   /* ---------------------------------------------------------------------------
      「LIFF 類型」下拉選單的選項（順序同下）
        id      redirect 的值：前端的頁面名稱，大小寫要完全一樣
        name    中文名稱；選單上顯示成「name（id）」
        fields  redirectProps 的欄位，依序組成 JSON；留白的不帶，全部留白就不帶 redirectProps
-               type  int 數字（JSON 不加引號）、code 英數代碼、str 文字（照原樣）、
-                     choice 從 options 選一個（值是數字）
+               type  int 數字（JSON 不加引號）、code 英數代碼、guid GUID（8-4-4-4-12 碼）、
+                     str 文字（照原樣）、choice 從 options 選一個（值是數字）
+               req   true 是必填：沒填就不產生連結
        sample  按「範例」時填入的虛構值
      授權子機構（quickauth）和其他頁面（custom）是特例，欄位寫在 HTML 裡。
      --------------------------------------------------------------------------- */
@@ -338,6 +339,13 @@
         { key: 'search', label: '搜尋關鍵字', type: 'str', ph: '例如 睡眠' }
       ],
       sample: { orgId: '1001', search: '睡眠' } },
+    { id: 'FormResponse', name: '填寫表單',
+      desc: '直接打開指定的一份表單讓民眾填寫，要帶表單 GID 和表單類別。',
+      fields: [
+        { key: 'formGid', label: '表單 GID', type: 'guid', req: true, ph: '例如 3f2a9c1e-5b7d-4e8a-9c6f-1a2b3c4d5e6f' },
+        { key: 'formCategory', label: '表單類別', type: 'int', req: true, ph: '例如 11' }
+      ],
+      sample: { formGid: '3f2a9c1e-5b7d-4e8a-9c6f-1a2b3c4d5e6f', formCategory: '11' } },
     { id: 'IntegratedHealthCheckUpCYI', name: '嘉義市整合篩檢',
       desc: '嘉義市的整合篩檢系統，不用帶參數。', fields: [] },
     { id: 'RapidResponsePlatformSearchCase', name: '北投通報：查詢個案',
@@ -495,17 +503,23 @@
     page.fields.forEach(function (f) {
       var input = refs[f.key], key = JSON.stringify(f.key);
       if (f.type === 'choice') { parts.push(key + ':' + input.value); return; }
-      if (f.type === 'str') {
-        var t = input.value.trim();
-        if (t) parts.push(key + ':' + JSON.stringify(t));
+      var v = f.type === 'str' ? input.value.trim() : cleaned(input, out);
+      if (!v) {
+        if (f.req) { out.missing.push(f.label + '（' + f.key + '）'); ok = false; }
         return;
       }
-      var v = cleaned(input, out);
-      if (!v) return;
-      if (f.type === 'int') {
+      if (f.type === 'str') {
+        parts.push(key + ':' + JSON.stringify(v));
+      } else if (f.type === 'int') {
         var num = intLiteral(v);
         if (num == null) { out.errors.push(f.label + '（' + f.key + '）要填數字'); mark(input, 'err'); ok = false; return; }
         parts.push(key + ':' + num);
+      } else if (f.type === 'guid') {
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)) {
+          out.warns.push(f.label + '「' + v + '」看起來不太對：通常是 8-4-4-4-12 碼、用 - 隔開的英數字，例如 3f2a9c1e-5b7d-4e8a-9c6f-1a2b3c4d5e6f');
+          mark(input, 'warn');
+        }
+        parts.push(key + ':' + JSON.stringify(v));
       } else {
         checkCode(v, f.label, input, out);
         parts.push(key + ':' + JSON.stringify(v));
@@ -817,7 +831,13 @@
       var lbl = el('label', 'lbl', f.label + ' ');
       lbl.htmlFor = id;
       lbl.appendChild(el('span', 'key', f.key));
-      if (f.type !== 'choice') lbl.appendChild(el('span', 'opt', '選填'));
+      if (f.req) {
+        var star = el('span', 'req', '*');
+        star.setAttribute('aria-hidden', 'true');
+        lbl.appendChild(star);
+      } else if (f.type !== 'choice') {
+        lbl.appendChild(el('span', 'opt', '選填'));
+      }
       var input;
       if (f.type === 'choice') {
         input = el('select', 'inp');
@@ -825,6 +845,7 @@
       } else {
         input = textInput(f.type === 'str' ? '' : 'mono', f.ph || '');
         if (f.type === 'int') input.inputMode = 'numeric';
+        if (f.req) input.setAttribute('aria-required', 'true');
       }
       input.id = id;
       field.appendChild(lbl);
@@ -832,7 +853,7 @@
       box.appendChild(field);
       fieldEls[p.id][f.key] = input;
     });
-    if (p.fields.some(function (f) { return f.type !== 'choice'; })) {
+    if (p.fields.some(function (f) { return f.type !== 'choice' && !f.req; })) {
       box.appendChild(el('p', 'hint', '不需要的欄位留白，就不會帶進連結。'));
     }
     paramsBox.appendChild(box);
