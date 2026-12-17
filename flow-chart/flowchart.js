@@ -7,6 +7,7 @@
 
   var NS = 'http://www.w3.org/2000/svg';
   var FONT = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,-apple-system,"Segoe UI",sans-serif';
+  var MONO = '"JetBrains Mono","Cascadia Mono",Consolas,"Courier New",monospace';
   // 具名顏色（中英皆可）＋ 舊有的語意樣式別名
   var COLORS = {
     red: '#ef4444', 紅: '#ef4444', 紅色: '#ef4444',
@@ -446,7 +447,7 @@
    * =======================================================*/
 
   var measureSvg = null;
-  function textWidth(str, size, weight) {
+  function textWidth(str, size, weight, family) {
     if (!measureSvg) {
       measureSvg = document.createElementNS(NS, 'svg');
       measureSvg.setAttribute('aria-hidden', 'true');
@@ -454,7 +455,7 @@
       document.body.appendChild(measureSvg);
     }
     var t = document.createElementNS(NS, 'text');
-    t.setAttribute('font-family', FONT);
+    t.setAttribute('font-family', family || FONT);
     t.setAttribute('font-size', size);
     t.setAttribute('font-weight', weight || 400);
     t.textContent = str || ' ';
@@ -1024,7 +1025,9 @@
     '.fc-arrow{fill:#64748b;stroke:none;}',
     '.fc-edge-label-bg{fill:#ffffff;stroke:#e2e8f0;stroke-width:1;}',
     '.fc-edge-label-text{fill:#475569;font-size:12px;font-weight:500;}',
-    '.fc-empty{fill:#94a3b8;font-size:14px;}'
+    '.fc-empty{fill:#94a3b8;font-size:14px;}',
+    '.fc-key-bg{fill:#2563eb;}',
+    '.fc-key-text{font-family:' + MONO + ';font-size:10.5px;font-weight:500;fill:#ffffff;}'
   ].join('\n');
 
   function el(tag, attrs, text) {
@@ -1262,7 +1265,23 @@
     return g;
   }
 
+  // 節點 key 標籤（編輯頁的「顯示 key」）：貼在方塊左上角、跨在上框線上，只蓋在圖上、不影響排版
+  var KEY_SIZE = 10.5, KEY_PADX = 5, KEY_H = 15;
+  function drawKey(n) {
+    var w = Math.round(textWidth(n.id, KEY_SIZE, 500, MONO)) + KEY_PADX * 2;
+    var x = n.x - n.w / 2 + (n.type === 'round' ? 8 : 2);   // 圓角方形避開圓角
+    var y = n.y - n.h / 2 - KEY_H / 2;
+    var g = el('g', { class: 'fc-key', 'data-id': n.id });
+    g.appendChild(el('rect', { class: 'fc-key-bg', x: x, y: y, width: w, height: KEY_H, rx: 4, ry: 4 }));
+    g.appendChild(el('text', {
+      class: 'fc-key-text', x: x + w / 2, y: y + KEY_H / 2,
+      'text-anchor': 'middle', 'dominant-baseline': 'central'
+    }, n.id));
+    return g;
+  }
+
   // 產生一張圖的 <svg>。回傳 {svg, width, height, layout}
+  // opts.keys = true 時在每個節點左上角標出它的 key（節點 id）
   function draw(model, opts) {
     var lay = layout(model, opts);
     var titleH = lay.title ? 46 : 0;
@@ -1302,6 +1321,12 @@
       gEdges.appendChild(drawEdge(ed, edgeGeometry(ed, lay.direction)));
     });
     lay.nodes.forEach(function (n) { gNodes.appendChild(drawNode(n)); });
+
+    if (opts && opts.keys) {
+      var gKeys = el('g', { class: 'fc-keys' });
+      body.appendChild(gKeys);
+      lay.nodes.forEach(function (n) { gKeys.appendChild(drawKey(n)); });
+    }
 
     return { svg: svg, width: W, height: H, layout: lay };
   }
@@ -1420,6 +1445,8 @@
 
   function toSVGString(svg, width, height) {
     var clone = svg.cloneNode(true);
+    // key 標籤只是編輯時的輔助，匯出的圖不帶
+    Array.prototype.forEach.call(clone.querySelectorAll('.fc-keys'), function (g) { g.parentNode.removeChild(g); });
     var root = clone.querySelector('.fc-root');
     if (root) root.removeAttribute('transform');
     clone.setAttribute('xmlns', NS);

@@ -80,6 +80,27 @@
     font-size:12px;color:var(--ink-3);letter-spacing:.3px;
   }
   .pane-head b{font-size:12px;font-weight:600;color:var(--ink-2);letter-spacing:.4px}
+  #titleOut{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  /* ---------- switch ---------- */
+  .switch{
+    margin-left:auto;flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;
+    font-size:12px;color:var(--ink-2);letter-spacing:0;cursor:pointer;user-select:none;
+    padding:4px 6px;border-radius:6px;
+  }
+  .switch:hover{color:var(--ink)}
+  .switch input{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+  .switch .track{
+    position:relative;width:30px;height:18px;border-radius:9px;background:var(--line-strong);
+    transition:background .15s;
+  }
+  .switch .track::after{
+    content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;
+    background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.2);transition:transform .15s;
+  }
+  .switch input:checked + .track{background:var(--accent)}
+  .switch input:checked + .track::after{transform:translateX(12px)}
+  .switch input:focus-visible + .track{outline:2px solid var(--accent);outline-offset:2px}
   #editorWrap{
     flex:1;display:flex;min-height:0;background:var(--panel);
     border-right:1px solid var(--line);position:relative;
@@ -191,7 +212,12 @@
   <div id="divider"></div>
 
   <section id="preview">
-    <div class="pane-head"><b>即時預覽</b><span id="titleOut"></span></div>
+    <div class="pane-head">
+      <b>即時預覽</b><span id="titleOut"></span>
+      <label class="switch" title="在每個方塊左上角標出它的 key（節點 id）；只在這裡的預覽顯示，匯出的 SVG／PNG 與檢視頁都不會有">
+        <input type="checkbox" id="keyToggle"><span class="track"></span>顯示 key
+      </label>
+    </div>
     <div id="canvasWrap">
       <div id="canvas"></div>
       <div class="hint">滾輪縮放 · 拖曳平移</div>
@@ -225,12 +251,13 @@
 
 <div id="toast"></div>
 
-<script src="../flowchart.js?v=20260929"></script>
+<script src="../flowchart.js?v=20261217"></script>
 <script>
 (function () {
   'use strict';
   var FS = window.FlowScript;
   var STORE_KEY = 'flowscript.source';
+  var KEYS_KEY = 'flowscript.showKeys';
 
   var ta = document.getElementById('src');
   var gutter = document.getElementById('gutter');
@@ -239,6 +266,8 @@
   var titleOut = document.getElementById('titleOut');
   var canvas = document.getElementById('canvas');
   var toastEl = document.getElementById('toast');
+
+  var keyToggle = document.getElementById('keyToggle');
 
   var vp = null, current = null, keepView = false, timer = null;
 
@@ -274,7 +303,7 @@
   /* ---------- 繪製 ---------- */
   function draw() {
     var prev = keepView && vp ? vp.get() : null;
-    var res = FS.renderInto(canvas, ta.value);
+    var res = FS.renderInto(canvas, ta.value, { keys: keyToggle.checked });
     current = res;
     vp = FS.attachViewport(res.svg, res.width, res.height);
     if (prev) vp.set(prev);
@@ -359,6 +388,15 @@
       draw();
       toast(dir === 'LR' ? '已切換為橫式（direction LR）' : '已切換為直式（direction TD）');
     });
+  });
+
+  /* ---------- 顯示 key ---------- */
+  // 只影響編輯頁的預覽（匯出時 flowchart.js 會拿掉 key 標籤）；開關狀態記在 localStorage
+  try { keyToggle.checked = localStorage.getItem(KEYS_KEY) === '1'; } catch (e) { /* ignore */ }
+  keyToggle.addEventListener('change', function () {
+    try { localStorage.setItem(KEYS_KEY, keyToggle.checked ? '1' : '0'); } catch (e) { /* ignore */ }
+    clearTimeout(timer);
+    draw();                                        // keepView 為 true，縮放與位置不變
   });
 
   /* ---------- 工具列 ---------- */
