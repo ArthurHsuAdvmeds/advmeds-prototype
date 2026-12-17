@@ -11,14 +11,15 @@
   mPHR LINE 連結產生器：填參數 → 產生 LINE LIFF 連結（要做成 QR Code 的網址）
   ----------------------------------------------------------------------------
   給行銷同仁用：把在 mPHR 後台查到的參數填進去，選好 LIFF 類型，
-  就得到可以拿去做 QR Code 的網址。目前只產生網址，不產生 QR Code 圖。
+  就得到 LIFF 連結；右邊連結下方再把連結做成 QR Code（樣式、顏色、LOGO 可以自訂，下載 PNG／JPG／WEBP／SVG）。
 
   「LIFF 類型」下拉選單對應 redirect 的值（選項在下方 PAGES，id 就是 redirect 的值）。
   一律用通用入口的 LIFF（Endpoint …/liff-login?c=<機構代碼>），授權子機構、入群也一樣：
     https://liff.line.me/<LIFF ID>?redirect=<LIFF 類型>&redirectProps=<JSON 的 URL 編碼>
 
-  連結規則、實作注意事項與驗證方式見同資料夾的 CLAUDE.md。
-  輸入的內容不存 localStorage、不上傳；範例資料都是虛構的。
+  QR Code：黑白格用 qrcode-generator（CDN）算，樣式自己畫成 SVG；試掃用 jsQR（CDN，用到才載入）。
+  連結規則、QR Code 的做法、實作注意事項與驗證方式見同資料夾的 CLAUDE.md。
+  輸入的內容和上傳的 LOGO 不存 localStorage、不上傳；範例資料都是虛構的。
   ============================================================================
 -->
 
@@ -163,7 +164,9 @@
   .status-msg{font-weight:700}
   .status ul{margin:2px 0 0;padding-left:18px}
 
-  .results{flex:1;min-height:0;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+  /* 連結卡片和 QR Code 一起捲動 */
+  .out-body{flex:1;min-height:0;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+  .results{display:flex;flex-direction:column;gap:12px}
   .results:empty::before{content:attr(data-empty);font-size:13px;line-height:1.6;color:var(--ink-3)}
   .link{padding:12px 14px 14px;border-radius:var(--radius-lg);box-shadow:inset 0 0 0 1px var(--line)}
   .link-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;margin-bottom:8px}
@@ -178,6 +181,90 @@
   .props code{font-family:var(--font-mono);color:var(--ink-2)}
   .link-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 
+  /* ---------- QR Code：左預覽＋下載、右樣式設定（區塊太窄就上下排） ---------- */
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .qr{
+    container-type:inline-size;padding:12px 14px 16px;border-radius:var(--radius-lg);
+    box-shadow:inset 0 0 0 1px var(--line);
+  }
+  .qr.drop{background:var(--accent-soft);box-shadow:inset 0 0 0 2px var(--accent)}
+  .qr-head{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin-bottom:12px}
+  .qr-head h3{margin:0;font-size:14px;font-weight:700}
+  .qr-pick{margin-bottom:14px}
+  .qr-main{display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px 20px;align-items:start}
+  .qr-side{position:sticky;top:0;display:flex;flex-direction:column;gap:10px;min-width:0}
+  .qr-preview{
+    display:flex;align-items:center;justify-content:center;aspect-ratio:1/1;overflow:hidden;
+    border:1px solid var(--line);border-radius:var(--radius-md);background:var(--bg);
+    padding:0;font-size:12px;line-height:1.6;color:var(--ink-3);text-align:center;
+  }
+  .qr-preview svg{display:block;width:100%;height:100%}
+  /* 透明背景用棋盤格表示 */
+  .qr-preview.clear{background:#fff conic-gradient(#e6e6e6 25%,#fff 0 50%,#e6e6e6 0 75%,#fff 0) 0 0/16px 16px}
+  .qr-msgs{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none;font-size:12px;line-height:1.6}
+  .qr-msgs:empty{display:none}
+  .qr-msgs li{padding:5px 8px;border-radius:var(--radius-md);background:var(--bg);color:var(--ink-2)}
+  .qr-msgs li.ok{background:var(--ok-bg);color:var(--ok-ink)}
+  .qr-msgs li.warn{background:var(--warn-bg);color:var(--warn-ink)}
+  .qr-dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+  .qr-dl .sub-lbl{grid-column:1/-1;margin:0}
+  .qr-dl .inp{padding:7px 9px;font-size:13px}
+  .qr-btns{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+  .qr-btns .btn{flex:1 1 auto}
+
+  .qr-opts{display:flex;flex-direction:column;min-width:0}
+  .opt-sec{min-width:0;margin:0;padding:12px 0;border:0;border-top:1px solid var(--line)}
+  .opt-sec:first-child{padding-top:0;border-top:0}
+  .opt-sec:last-child{padding-bottom:0}
+  .opt-sec > * + *{margin-top:10px}
+  .opt-title{display:block;margin:0;font-size:13px;font-weight:700;color:var(--ink)}
+  .opt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+  .opt-grid > .wide{grid-column:1/-1}
+  .opt{min-width:0;margin:0;padding:0;border:0}
+  .opt .inp{padding:7px 9px;font-size:13px}
+  .sub-lbl{display:flex;align-items:baseline;gap:6px;margin:0 0 5px;padding:0;font-size:12px;font-weight:500;color:var(--ink-2)}
+  legend.sub-lbl{display:block}
+  .sub-lbl output{margin-left:auto;font-family:var(--font-mono);color:var(--ink)}
+
+  .seg{display:flex;flex-wrap:wrap;gap:4px}
+  .seg label{position:relative;display:flex}
+  .seg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+  .seg span{
+    display:inline-flex;align-items:center;gap:5px;padding:6px 9px;border-radius:var(--radius-md);
+    font-size:12.5px;line-height:1.2;white-space:nowrap;color:var(--ink-2);background:var(--panel);
+    box-shadow:inset 0 0 0 1px var(--line-strong);transition:background .15s,color .15s,box-shadow .15s;
+  }
+  .seg label:hover span{color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent)}
+  .seg input:checked + span{color:var(--accent-ink);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+  .seg input:focus-visible + span{outline:2px solid var(--accent);outline-offset:1px}
+  .ico{width:14px;height:14px;flex-shrink:0;fill:currentColor}
+
+  .swatch{
+    display:flex;align-items:center;gap:8px;min-width:0;padding:3px 8px 3px 3px;cursor:pointer;
+    border-radius:var(--radius-md);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line-strong);
+  }
+  .swatch:hover{box-shadow:inset 0 0 0 1px var(--accent)}
+  .swatch:focus-within{box-shadow:inset 0 0 0 1px var(--accent),0 0 0 3px var(--accent-soft)}
+  .swatch input{flex-shrink:0;width:30px;height:26px;padding:0;border:0;border-radius:3px;background:none;cursor:pointer}
+  .swatch input::-webkit-color-swatch-wrapper{padding:0}
+  .swatch input::-webkit-color-swatch{border:1px solid rgba(0,0,0,.15);border-radius:3px}
+  .swatch input::-moz-color-swatch{border:1px solid rgba(0,0,0,.15);border-radius:3px}
+  .swatch code{font-family:var(--font-mono);font-size:12px;color:var(--ink-2)}
+  .check{display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:12.5px;color:var(--ink-2);cursor:pointer}
+  .check input{margin:0;accent-color:var(--accent)}
+  .opt input[type="range"]{display:block;width:100%;margin:4px 0 0;accent-color:var(--accent)}
+  .file-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px}
+  .file-name{min-width:0;font-size:12px;color:var(--ink-3);overflow-wrap:anywhere}
+
+  @container (max-width:499px){
+    .qr-main{grid-template-columns:minmax(0,1fr)}
+    .qr-side{position:static}
+    .qr-preview{width:100%;max-width:260px;margin:0 auto}
+  }
+  @container (max-width:330px){
+    .opt-grid{grid-template-columns:minmax(0,1fr)}
+  }
+
   #toast{
     position:fixed;left:50%;bottom:28px;z-index:10;transform:translate(-50%,16px);
     max-width:calc(100vw - 32px);padding:9px 16px;border-radius:var(--radius-lg);
@@ -189,9 +276,9 @@
   @media (max-width:760px){
     .app{height:auto;min-height:100vh;min-height:100dvh;padding:14px 12px 24px}
     .panes{grid-template-columns:minmax(0,1fr)}
-    .pane,.form,.results{overflow:visible}
+    .pane,.form,.out-body{overflow:visible}
     /* 16px 以上 iOS 才不會在點輸入框時自動放大畫面 */
-    .inp,.inp.mono{font-size:16px}
+    .inp,.inp.mono,.qr .inp{font-size:16px}
   }
   @media (max-width:560px){
     .rows-head{display:none}
@@ -205,7 +292,7 @@
     .org-row .icon-btn{grid-area:del;align-self:stretch;height:auto}
   }
   @media (prefers-reduced-motion:reduce){
-    .btn,.inp,#toast{transition:none}
+    .btn,.inp,.seg span,#toast{transition:none}
   }
 </style>
 </head>
@@ -215,7 +302,7 @@
   <header class="top">
     <a class="back" href="../">← 原型總覽</a>
     <h1>mPHR LINE 連結產生器</h1>
-    <p class="lead">填入在 mPHR 後台查到的參數，產生 LINE 的 LIFF 連結，也就是要做成 QR Code 的網址。資料只在你的瀏覽器裡處理，不會上傳，也不會保存。</p>
+    <p class="lead">填入在 mPHR 後台查到的參數，產生 LINE 的 LIFF 連結，再把連結做成 QR Code（可以換顏色、樣式、放 LOGO）。資料和圖片只在你的瀏覽器裡處理，不會上傳，也不會保存。</p>
   </header>
 
   <main class="panes">
@@ -295,12 +382,197 @@
         <button class="btn primary" type="button" data-act="copyAll" id="copyAll" hidden>複製全部</button>
       </div>
       <div class="status" id="status" role="status" hidden></div>
-      <div class="results" id="results" data-empty="填好左邊的參數，連結會顯示在這裡。"></div>
+      <div class="out-body">
+        <div class="results" id="results" data-empty="填好左邊的參數，連結和 QR Code 會顯示在這裡。"></div>
+
+        <section class="qr" id="qr" aria-labelledby="qrTitle" hidden>
+          <div class="qr-head">
+            <h3 id="qrTitle">QR Code</h3>
+            <span class="meta" id="qrMeta"></span>
+            <button class="btn" type="button" data-act="qrReset">重設樣式</button>
+          </div>
+
+          <div class="qr-pick" id="qrPickField" hidden>
+            <label class="lbl" for="qrPick">要做成 QR Code 的連結</label>
+            <select class="inp" id="qrPick"></select>
+          </div>
+
+          <div class="qr-main">
+            <div class="qr-side">
+              <div class="qr-preview" id="qrPreview" role="img" aria-label="QR Code 預覽"></div>
+              <ul class="qr-msgs" id="qrMsgs" aria-live="polite"></ul>
+              <div class="qr-dl">
+                <label class="sub-lbl" for="qrName">檔名與格式</label>
+                <input class="inp" id="qrName" type="text" autocomplete="off" spellcheck="false">
+                <select class="inp" id="qrFormat" aria-label="檔案格式">
+                  <option value="png">PNG</option>
+                  <option value="jpg">JPG</option>
+                  <option value="webp">WEBP</option>
+                  <option value="svg">SVG</option>
+                </select>
+                <div class="qr-btns">
+                  <button class="btn primary" type="button" data-act="qrDownload" id="qrDl">下載</button>
+                  <button class="btn" type="button" data-act="qrCopy" id="qrCopyBtn">複製圖片</button>
+                  <button class="btn" type="button" data-act="qrAll" id="qrAll" hidden>全部下載</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="qr-opts">
+              <div class="opt-sec">
+                <label class="opt-title" for="qrPreset">快速樣式</label>
+                <select class="inp" id="qrPreset"></select>
+              </div>
+
+              <div class="opt-sec">
+                <h4 class="opt-title">點與角落</h4>
+                <fieldset class="opt">
+                  <legend class="sub-lbl">點的樣式</legend>
+                  <div class="seg">
+                    <label><input type="radio" name="qrDot" value="square"><span><svg class="ico" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 1h5v5H1zM8 1h5v5H8zM1 8h5v5H1z"/></svg>方形</span></label>
+                    <label><input type="radio" name="qrDot" value="rounded"><span><svg class="ico" viewBox="0 0 14 14" aria-hidden="true"><rect x="1" y="1" width="12" height="5" rx="2"/><rect x="1" y="8" width="5" height="5" rx="2"/></svg>圓角</span></label>
+                    <label><input type="radio" name="qrDot" value="dot"><span><svg class="ico" viewBox="0 0 14 14" aria-hidden="true"><circle cx="3.5" cy="3.5" r="2.5"/><circle cx="10.5" cy="3.5" r="2.5"/><circle cx="3.5" cy="10.5" r="2.5"/></svg>圓點</span></label>
+                  </div>
+                </fieldset>
+                <fieldset class="opt">
+                  <legend class="sub-lbl">角落外框</legend>
+                  <div class="seg">
+                    <label><input type="radio" name="qrOuter" value="same"><span>跟點一樣</span></label>
+                    <label><input type="radio" name="qrOuter" value="square"><span><svg class="ico" viewBox="0 0 14 14" aria-hidden="true"><path fill-rule="evenodd" d="M1 1h12v12H1zM3 3v8h8V3z"/></svg>方形</span></label>
+                    <label><input type="radio" name="qrOuter" value="rounded"><span><svg class="ico" viewBox="0 0 14 14" aria-hidden="true"><path fill-rule="evenodd" d="M4.5 1h5A3.5 3.5 0 0 1 13 4.5v5A3.5 3.5 0 0 1 9.5 13h-5A3.5 3.5 0 0 1 1 9.5v-5A3.5 3.5 0 0 1 4.5 1zM5 3a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/></svg>圓角</span></label>
+                    <label><input type="radio" name="qrOuter" value="circle"><span><svg class="ico" viewBox="0 0 14 14" aria-hidden="true"><path fill-rule="evenodd" d="M7 1a6 6 0 1 1 0 12A6 6 0 0 1 7 1zm0 2a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>圓環</span></label>
+                  </div>
+                </fieldset>
+                <fieldset class="opt">
+                  <legend class="sub-lbl">角落內框</legend>
+                  <div class="seg">
+                    <label><input type="radio" name="qrInner" value="same"><span>跟點一樣</span></label>
+                    <label><input type="radio" name="qrInner" value="square"><span><svg class="ico" viewBox="0 0 14 14" aria-hidden="true"><rect x="3" y="3" width="8" height="8"/></svg>方形</span></label>
+                    <label><input type="radio" name="qrInner" value="rounded"><span><svg class="ico" viewBox="0 0 14 14" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2.5"/></svg>圓角</span></label>
+                    <label><input type="radio" name="qrInner" value="dot"><span><svg class="ico" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="4"/></svg>圓點</span></label>
+                  </div>
+                </fieldset>
+              </div>
+
+              <div class="opt-sec">
+                <h4 class="opt-title">顏色</h4>
+                <div class="opt-grid">
+                  <div class="opt">
+                    <span class="sub-lbl" id="qrFgLbl">QR 碼</span>
+                    <label class="swatch"><input type="color" id="qrFg" aria-labelledby="qrFgLbl"><code></code></label>
+                  </div>
+                  <div class="opt">
+                    <span class="sub-lbl" id="qrBgLbl">背景</span>
+                    <label class="swatch"><input type="color" id="qrBg" aria-labelledby="qrBgLbl"><code></code></label>
+                    <label class="check"><input type="checkbox" id="qrClear">透明背景</label>
+                  </div>
+                  <div class="opt">
+                    <span class="sub-lbl" id="qrOuterColorLbl">角落外框</span>
+                    <label class="swatch"><input type="color" id="qrOuterColor" aria-labelledby="qrOuterColorLbl"><code></code></label>
+                  </div>
+                  <div class="opt">
+                    <span class="sub-lbl" id="qrInnerColorLbl">角落內框</span>
+                    <label class="swatch"><input type="color" id="qrInnerColor" aria-labelledby="qrInnerColorLbl"><code></code></label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="opt-sec">
+                <h4 class="opt-title" id="qrLogoTitle">LOGO</h4>
+                <div class="seg" role="radiogroup" aria-labelledby="qrLogoTitle">
+                  <label><input type="radio" name="qrLogo" value="none"><span>不放</span></label>
+                  <label><input type="radio" name="qrLogo" value="image"><span>圖片</span></label>
+                  <label><input type="radio" name="qrLogo" value="text"><span>文字</span></label>
+                </div>
+                <div id="qrImgOpts" hidden>
+                  <div class="file-row">
+                    <button class="btn" type="button" data-act="qrPickLogo">選擇圖片…</button>
+                    <span class="file-name" id="qrLogoName"></span>
+                    <button class="btn" type="button" data-act="qrRemoveLogo" id="qrRemoveLogo" hidden>移除</button>
+                  </div>
+                  <input type="file" id="qrLogoFile" accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif" hidden>
+                  <p class="hint">PNG、JPG、SVG 都可以，也可以把圖片直接拖到這個 QR Code 區塊。去背的 PNG 效果最好。</p>
+                </div>
+                <div class="opt-grid" id="qrTextOpts" hidden>
+                  <div class="opt wide">
+                    <label class="sub-lbl" for="qrText">文字</label>
+                    <input class="inp" id="qrText" type="text" maxlength="12" placeholder="例如 掃我加入" autocomplete="off">
+                  </div>
+                  <div class="opt">
+                    <label class="sub-lbl" for="qrFont">字型</label>
+                    <select class="inp" id="qrFont">
+                      <option value="sans">黑體</option>
+                      <option value="serif">明體</option>
+                      <option value="kai">標楷體</option>
+                    </select>
+                  </div>
+                  <div class="opt">
+                    <span class="sub-lbl" id="qrTextColorLbl">文字顏色</span>
+                    <label class="swatch"><input type="color" id="qrTextColor" aria-labelledby="qrTextColorLbl"><code></code></label>
+                  </div>
+                  <fieldset class="opt wide">
+                    <legend class="sub-lbl">文字的底</legend>
+                    <div class="seg">
+                      <label><input type="radio" name="qrTextBg" value="box"><span>方框</span></label>
+                      <label><input type="radio" name="qrTextBg" value="plain"><span>無框</span></label>
+                      <label><input type="radio" name="qrTextBg" value="stroke"><span>字外框</span></label>
+                    </div>
+                  </fieldset>
+                </div>
+                <div class="opt-grid" id="qrLogoCommon" hidden>
+                  <div class="opt">
+                    <label class="sub-lbl" for="qrLogoSize">大小 <output id="qrLogoSizeOut" for="qrLogoSize"></output></label>
+                    <input type="range" id="qrLogoSize" min="10" max="30" step="1">
+                  </div>
+                  <div class="opt" id="qrLogoMarginOpt">
+                    <label class="sub-lbl" for="qrLogoMargin">周圍留白 <output id="qrLogoMarginOut" for="qrLogoMargin"></output></label>
+                    <input type="range" id="qrLogoMargin" min="0" max="3" step="0.5">
+                  </div>
+                </div>
+              </div>
+
+              <div class="opt-sec">
+                <h4 class="opt-title">尺寸與容錯</h4>
+                <div class="opt-grid">
+                  <div class="opt">
+                    <label class="sub-lbl" for="qrSize">圖片寬高（px）</label>
+                    <input class="inp mono" id="qrSize" type="number" min="100" max="4000" step="1" inputmode="numeric">
+                  </div>
+                  <div class="opt">
+                    <label class="sub-lbl" for="qrQuiet">四周留白（格）</label>
+                    <input class="inp mono" id="qrQuiet" type="number" min="0" max="10" step="1" inputmode="numeric">
+                  </div>
+                  <div class="opt">
+                    <label class="sub-lbl" for="qrEc">容錯率</label>
+                    <select class="inp" id="qrEc">
+                      <option value="L">L 低（7%）</option>
+                      <option value="M">M 中（15%）</option>
+                      <option value="Q">Q 中高（25%）</option>
+                      <option value="H">H 高（30%）</option>
+                    </select>
+                  </div>
+                  <div class="opt">
+                    <label class="sub-lbl" for="qrVer">密度（版本）</label>
+                    <select class="inp" id="qrVer"></select>
+                  </div>
+                </div>
+                <ul class="hint">
+                  <li>容錯率越高，有髒污或被 LOGO 蓋住也讀得出來，但點會變多、變密。</li>
+                  <li>密度選自動就好；要讓幾張 QR Code 的格數一樣時再指定。</li>
+                  <li>SVG 是向量圖，放多大都清楚，不受寬高限制。</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
     </section>
   </main>
 
 </div>
 
+<!-- QR Code 編碼：qrcode-generator（MIT，Kazuhiko Arase）。只用它算黑白格，樣式自己畫；載入失敗時連結照常產生 -->
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js" integrity="sha256-eeyG+ChWAFsciHkFz8z8++w4Icphx/1alS+qX3ePeRw=" crossorigin="anonymous"></script>
 <script>
 (function () {
   'use strict';
@@ -662,6 +934,7 @@
     });
     outMeta.textContent = links.length ? links.length + ' 個連結' : '';
     copyAllBtn.hidden = links.length < 2;
+    qrRender();
   }
 
   function render() {
@@ -773,6 +1046,653 @@
     }
   }
 
+  /* ---------- QR Code ----------
+     黑白格用 qrcode-generator（window.qrcode，CDN）算，點、角落、LOGO 自己畫成 SVG（1 格 = 1 單位）。
+     PNG／JPG／WEBP 是把 SVG 畫進 canvas 再輸出；圖片 LOGO 在 canvas 上另外畫，不靠 SVG 裡的 <image>
+     （有些瀏覽器把含 <image> 的 SVG 畫進 canvas 時會漏畫，或把 canvas 鎖住不能讀）。
+     試掃：把畫好的圖用 jsQR 讀一次，讀到的內容要和連結一樣。jsQR 第一次用到才載入。
+     樣式和 LOGO 只放在記憶體，不存 localStorage，重新整理就回到預設。 */
+
+  var JSQR_SRC = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+  var JSQR_SRI = 'sha256-vEDIoVGWI2sjFNsIVvcsoLSZgM1UE7jIUqc0n1/uCFk=';
+  var ROUND_R = 0.38;   // 「圓角」點的圓角半徑（格）
+  var DOT_R = 0.45;     // 「圓點」的半徑（格）
+
+  // LOGO 文字的字型；字型名稱用單引號，才能直接放進 SVG 的屬性
+  var QR_FONTS = {
+    sans: "'Noto Sans TC','PingFang TC','Microsoft JhengHei','Heiti TC',sans-serif",
+    serif: "'Noto Serif TC','PMingLiU','MingLiU','Songti TC',serif",
+    kai: "'DFKai-SB','BiauKai','Kaiti TC','STKaiti','KaiTi',serif"
+  };
+
+  // 快速樣式（背景都是白色）：顏色和白底的對比都在 3 以上，太淺會掃不出來
+  var QR_PRESETS = [
+    { id: 'classic', name: '經典黑白', dot: 'square', outer: 'square', inner: 'square', fg: '#000000', outerColor: '#000000', innerColor: '#000000' },
+    { id: 'soft', name: '圓潤', dot: 'rounded', outer: 'rounded', inner: 'rounded', fg: '#222222', outerColor: '#222222', innerColor: '#222222' },
+    { id: 'dots', name: '圓點', dot: 'dot', outer: 'circle', inner: 'dot', fg: '#1f2937', outerColor: '#1f2937', innerColor: '#1f2937' },
+    { id: 'blue', name: '醫療藍', dot: 'rounded', outer: 'rounded', inner: 'rounded', fg: '#1f4f99', outerColor: '#2f6fcf', innerColor: '#1f4f99' },
+    { id: 'green', name: '清新綠', dot: 'rounded', outer: 'rounded', inner: 'dot', fg: '#0b8a3e', outerColor: '#16a34a', innerColor: '#0b8a3e' },
+    { id: 'orange', name: '活力橘', dot: 'dot', outer: 'rounded', inner: 'rounded', fg: '#c2410c', outerColor: '#ea580c', innerColor: '#c2410c' }
+  ];
+  var PRESET_KEYS = ['dot', 'outer', 'inner', 'fg', 'outerColor', 'innerColor'];
+
+  var qrBox = $('qr'), qrMeta = $('qrMeta'), qrPickField = $('qrPickField'), qrPick = $('qrPick');
+  var qrPreview = $('qrPreview'), qrMsgs = $('qrMsgs'), qrName = $('qrName'), qrFormat = $('qrFormat');
+  var qrDlBtn = $('qrDl'), qrCopyBtn = $('qrCopyBtn'), qrAllBtn = $('qrAll'), qrPreset = $('qrPreset');
+  var qrFg = $('qrFg'), qrBg = $('qrBg'), qrClear = $('qrClear'), qrOuterColor = $('qrOuterColor'), qrInnerColor = $('qrInnerColor');
+  var qrImgOpts = $('qrImgOpts'), qrTextOpts = $('qrTextOpts'), qrLogoCommon = $('qrLogoCommon'), qrLogoMarginOpt = $('qrLogoMarginOpt');
+  var qrLogoName = $('qrLogoName'), qrRemoveLogo = $('qrRemoveLogo'), qrLogoFile = $('qrLogoFile');
+  var qrText = $('qrText'), qrFont = $('qrFont'), qrTextColor = $('qrTextColor');
+  var qrLogoSize = $('qrLogoSize'), qrLogoSizeOut = $('qrLogoSizeOut'), qrLogoMargin = $('qrLogoMargin'), qrLogoMarginOut = $('qrLogoMarginOut');
+  var qrSize = $('qrSize'), qrQuiet = $('qrQuiet'), qrEc = $('qrEc'), qrVer = $('qrVer');
+
+  var qrIdx = 0;          // 多個連結時，選到第幾個
+  var qrBuilt = null;     // 目前預覽的 QR Code（下載、複製用）
+  var logo = null;        // 上傳的 LOGO：{ url: data URL, img: 可以畫進 canvas 的圖, w, h, name }
+  var logoMode = 'none';  // 上一次的 LOGO 模式：從「不放」改成有 LOGO 時，容錯率自動調成 H
+  var lastFg = '#000000'; // 角落和文字顏色原本跟 QR 碼同色的，改 QR 碼顏色時一起改
+  var qrWarns = [], qrCheckMsg = null, checkKey = '', checkTimer = 0, checkToken = 0;
+
+  function radioVal(name) {
+    var r = qrBox.querySelector('input[name="' + name + '"]:checked');
+    return r ? r.value : '';
+  }
+  function setRadio(name, value) {
+    var r = qrBox.querySelector('input[name="' + name + '"][value="' + value + '"]');
+    if (r) r.checked = true;
+  }
+  function nf(v) { return +v.toFixed(3); }
+  function numVal(input, min, max, def) {
+    var v = parseFloat(input.value);
+    return isFinite(v) ? Math.min(max, Math.max(min, v)) : def;
+  }
+
+  function qrOpts() {
+    return {
+      dot: radioVal('qrDot'), outer: radioVal('qrOuter'), inner: radioVal('qrInner'),
+      fg: qrFg.value, bg: qrBg.value, clear: qrClear.checked,
+      outerColor: qrOuterColor.value, innerColor: qrInnerColor.value,
+      logo: radioVal('qrLogo'), logoSize: numVal(qrLogoSize, 10, 30, 22), logoMargin: numVal(qrLogoMargin, 0, 3, 1),
+      text: qrText.value.trim(), font: qrFont.value, textColor: qrTextColor.value, textBg: radioVal('qrTextBg'),
+      size: Math.round(numVal(qrSize, 100, 4000, 1024)), quiet: Math.round(numVal(qrQuiet, 0, 10, 2)),
+      ec: qrEc.value, ver: +qrVer.value || 0
+    };
+  }
+
+  // 黑白格：dark[列 * n + 欄]。指定的版本放不下就改用自動
+  var mxCache = { key: null, mx: null };
+  function qrMatrix(text, ec, ver) {
+    var key = ec + '|' + ver + '|' + text;
+    if (mxCache.key === key) return mxCache.mx;
+    function make(v) {
+      var q = window.qrcode(v, ec);
+      q.addData(text, 'Byte');
+      q.make();
+      return q;
+    }
+    var q, note = '';
+    try {
+      q = make(ver);
+    } catch (e) {
+      if (!ver) throw e;
+      q = make(0);
+      note = '第 ' + ver + ' 版放不下這個連結，已改用第 ' + (q.getModuleCount() - 17) / 4 + ' 版';
+    }
+    var n = q.getModuleCount(), dark = new Uint8Array(n * n);
+    for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) dark[r * n + c] = q.isDark(r, c) ? 1 : 0;
+    var mx = { n: n, ver: (n - 17) / 4, dark: dark, note: note };
+    mxCache = { key: key, mx: mx };
+    return mx;
+  }
+
+  // 三個角落的定位方塊（7×7）與中間的 3×3
+  function inEye(r, c, n) {
+    return (r < 7 && (c < 7 || c >= n - 7)) || (r >= n - 7 && c < 7);
+  }
+  function inEyeCore(r, c, n) {
+    var rr = r < 7 ? r : r - (n - 7), cc = c < 7 ? c : c - (n - 7);
+    return rr >= 2 && rr <= 4 && cc >= 2 && cc <= 4;
+  }
+  // 對齊圖形（5×5，第 2 版以上才有）的中心座標；公式同 QR Code 規格的位置表
+  function alignCenters(ver, n) {
+    if (ver < 2) return [];
+    var count = Math.floor(ver / 7) + 2;
+    var step = ver === 32 ? 26 : Math.ceil((ver * 4 + 4) / (count * 2 - 2)) * 2;
+    var pos = [6];
+    for (var p = n - 7; pos.length < count; p -= step) pos.splice(1, 0, p);
+    var out = [];
+    pos.forEach(function (r) {
+      pos.forEach(function (c) {
+        if (!inEye(r, c, n)) out.push([r, c]);   // 和角落定位方塊重疊的三個不算
+      });
+    });
+    return out;
+  }
+
+  // a 左上、b 右上、c 右下、d 左下的圓角半徑，一律順時針畫（同一條 path 裡相鄰的格子才會接在一起）
+  function roundRect(x, y, w, h, a, b, c, d) {
+    return 'M' + nf(x + a) + ' ' + nf(y) +
+      'H' + nf(x + w - b) + (b ? 'A' + b + ' ' + b + ' 0 0 1 ' + nf(x + w) + ' ' + nf(y + b) : '') +
+      'V' + nf(y + h - c) + (c ? 'A' + c + ' ' + c + ' 0 0 1 ' + nf(x + w - c) + ' ' + nf(y + h) : '') +
+      'H' + nf(x + d) + (d ? 'A' + d + ' ' + d + ' 0 0 1 ' + nf(x) + ' ' + nf(y + h - d) : '') +
+      'V' + nf(y + a) + (a ? 'A' + a + ' ' + a + ' 0 0 1 ' + nf(x + a) + ' ' + nf(y) : '') + 'Z';
+  }
+  function rect(x, y, w, h, r) { return roundRect(x, y, w, h, r, r, r, r); }
+  function circle(cx, cy, r) {
+    return 'M' + nf(cx - r) + ' ' + nf(cy) + 'a' + r + ' ' + r + ' 0 1 0 ' + nf(2 * r) + ' 0a' + r + ' ' + r + ' 0 1 0 ' + nf(-2 * r) + ' 0Z';
+  }
+
+  // 把 m 裡標 1 的格子畫成一條 path。圓角：上下左右沒有相鄰的格子，那個角才圓
+  function modulesPath(m, n, q, style) {
+    var d = [];
+    for (var r = 0; r < n; r++) {
+      for (var c = 0; c < n; c++) {
+        if (!m[r * n + c]) continue;
+        var x = c + q, y = r + q;
+        if (style === 'dot') {
+          d.push(circle(x + 0.5, y + 0.5, DOT_R));
+        } else if (style === 'rounded') {
+          var up = r > 0 && m[(r - 1) * n + c], dn = r < n - 1 && m[(r + 1) * n + c];
+          var lf = c > 0 && m[r * n + c - 1], rt = c < n - 1 && m[r * n + c + 1];
+          d.push(roundRect(x, y, 1, 1, !up && !lf ? ROUND_R : 0, !up && !rt ? ROUND_R : 0,
+            !dn && !rt ? ROUND_R : 0, !dn && !lf ? ROUND_R : 0));
+        } else {
+          var run = 1;   // 方形：同一列連續的格子併成一個長方形，檔案小一點
+          while (c + run < n && m[r * n + c + run]) run++;
+          d.push('M' + x + ' ' + y + 'h' + run + 'v1h-' + run + 'z');
+          c += run - 1;
+        }
+      }
+    }
+    return d.join('');
+  }
+
+  var measureCtx = null;
+  function textEm(text, family) {     // 字串寬度，以字級為 1 計
+    measureCtx = measureCtx || document.createElement('canvas').getContext('2d');
+    measureCtx.font = '700 100px ' + family;
+    return measureCtx.measureText(text).width / 100;
+  }
+
+  // LOGO 放在正中間；回傳矩陣座標（不含四周留白）的位置，和要清掉的點的範圍（字外框不清）
+  function qrLogoBox(o, n, notes) {
+    // 「大小」是 LOGO 最長邊佔 QR Code 寬度的比例；文字是扁長條、面積小，寬度放寬到 1.5 倍字才不會太小
+    var box = n * o.logoSize / 100 * (o.logo === 'text' ? 1.5 : 1), w, h, fs = 0;
+    if (o.logo === 'image' && logo) {
+      var ar = logo.w / logo.h;
+      w = ar >= 1 ? box : box * ar;
+      h = ar >= 1 ? box / ar : box;
+    } else if (o.logo === 'text' && o.text) {
+      var em = textEm(o.text, QR_FONTS[o.font]);
+      fs = Math.min(box * 0.4, box / (em + 0.9));
+      w = em * fs + fs * 0.9;
+      h = fs * 1.45;
+    } else {
+      return null;
+    }
+    var clears = !(o.logo === 'text' && o.textBg === 'stroke');
+    var pad = clears ? o.logoMargin : 0;
+    var lim = n / 2 - 9;   // 角落的定位方塊（含分隔線、格式資訊，各 9 格）不能蓋到
+    var half = Math.max(w, h) / 2;
+    if (half + pad > lim) {
+      var k = (lim - pad) / half;
+      if (k < 0.3) { notes.push('這個 QR Code 的格數太少，放不下 LOGO'); return null; }
+      w *= k; h *= k; fs *= k;
+      notes.push('這個 QR Code 的格數太少，LOGO 已自動縮小');
+    }
+    var x = n / 2 - w / 2, y = n / 2 - h / 2;
+    return { x: x, y: y, w: w, h: h, fs: fs,
+      clear: clears ? { x0: x - pad, x1: x + w + pad, y0: y - pad, y1: y + h + pad } : null };
+  }
+
+  function qrBuild(url, o) {
+    var notes = [];
+    var mx = qrMatrix(url, o.ec, o.ver);
+    if (mx.note) notes.push(mx.note);
+    var lg = qrLogoBox(o, mx.n, notes);
+    return { url: url, o: o, mx: mx, lg: lg, W: mx.n + 2 * o.quiet, notes: notes };
+  }
+
+  function xmlEsc(s) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  // opt.size：輸出的寬高（px），沒給就不寫（預覽用 CSS 撐滿）；opt.noImage：不放圖片 LOGO（canvas 另外畫）
+  function qrSvg(b, opt) {
+    var o = b.o, mx = b.mx, n = mx.n, q = o.quiet, W = b.W, cl = b.lg && b.lg.clear;
+    var data = new Uint8Array(n * n), eyeOut = new Uint8Array(n * n), eyeIn = new Uint8Array(n * n);
+    // 圓點樣式：對齊圖形畫成實心的圓環＋中心點。拆成散點的話，手機和 jsQR 常找不到它而讀不出來
+    var align = new Uint8Array(n * n), alignD = '';
+    if (o.dot === 'dot') {
+      alignCenters(mx.ver, n).forEach(function (p) {
+        if (cl && p[1] + 3 > cl.x0 && p[1] - 2 < cl.x1 && p[0] + 3 > cl.y0 && p[0] - 2 < cl.y1) return;   // 被 LOGO 蓋到的照一般的點畫
+        for (var dr = -2; dr <= 2; dr++) for (var dc = -2; dc <= 2; dc++) align[(p[0] + dr) * n + p[1] + dc] = 1;
+        var cx = p[1] + q + 0.5, cy = p[0] + q + 0.5;
+        alignD += circle(cx, cy, 2.5) + circle(cx, cy, 1.5) + circle(cx, cy, 0.5);
+      });
+    }
+    for (var r = 0; r < n; r++) {
+      for (var c = 0; c < n; c++) {
+        var i = r * n + c;
+        if (!mx.dark[i] || align[i]) continue;
+        if (inEye(r, c, n)) {
+          if (inEyeCore(r, c, n)) eyeIn[i] = 1; else eyeOut[i] = 1;
+        } else if (!(cl && c + 1 > cl.x0 && c < cl.x1 && r + 1 > cl.y0 && r < cl.y1)) {
+          data[i] = 1;   // 被 LOGO（含周圍留白）碰到的格子整格清掉
+        }
+      }
+    }
+    var outer = o.outer === 'same' ? modulesPath(eyeOut, n, q, o.dot) : '';
+    var inner = o.inner === 'same' ? modulesPath(eyeIn, n, q, o.dot) : '';
+    [[0, 0], [0, n - 7], [n - 7, 0]].forEach(function (p) {
+      var x = p[1] + q, y = p[0] + q;
+      if (o.outer === 'square') outer += rect(x, y, 7, 7, 0) + rect(x + 1, y + 1, 5, 5, 0);
+      else if (o.outer === 'rounded') outer += rect(x, y, 7, 7, 2.2) + rect(x + 1, y + 1, 5, 5, 1.4);
+      else if (o.outer === 'circle') outer += circle(x + 3.5, y + 3.5, 3.5) + circle(x + 3.5, y + 3.5, 2.5);
+      if (o.inner === 'square') inner += rect(x + 2, y + 2, 3, 3, 0);
+      else if (o.inner === 'rounded') inner += rect(x + 2, y + 2, 3, 3, 0.9);
+      else if (o.inner === 'dot') inner += circle(x + 3.5, y + 3.5, 1.5);
+    });
+    function crisp(square) { return square ? ' shape-rendering="crispEdges"' : ''; }
+
+    var s = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ' + W + ' ' + W + '"' +
+      (opt.size ? ' width="' + opt.size + '" height="' + opt.size + '"' : '') + '>';
+    if (!o.clear) s += '<rect width="' + W + '" height="' + W + '" fill="' + o.bg + '"/>';
+    s += '<path fill="' + o.fg + '"' + crisp(o.dot === 'square') + ' d="' + modulesPath(data, n, q, o.dot) + '"/>';
+    if (alignD) s += '<path fill="' + o.fg + '" fill-rule="evenodd" d="' + alignD + '"/>';
+    // 外框是「外圈減內圈」，用 evenodd 挖空
+    s += '<path fill="' + o.outerColor + '" fill-rule="evenodd"' + crisp(o.outer === 'square' || o.outer === 'same' && o.dot === 'square') + ' d="' + outer + '"/>';
+    s += '<path fill="' + o.innerColor + '"' + crisp(o.inner === 'square' || o.inner === 'same' && o.dot === 'square') + ' d="' + inner + '"/>';
+    if (b.lg) s += logoSvg(b, opt);
+    return s + '</svg>';
+  }
+
+  function logoSvg(b, opt) {
+    var o = b.o, lg = b.lg, x = lg.x + o.quiet, y = lg.y + o.quiet;
+    if (o.logo === 'image') {
+      return opt.noImage ? '' : '<image x="' + nf(x) + '" y="' + nf(y) + '" width="' + nf(lg.w) + '" height="' + nf(lg.h) +
+        '" preserveAspectRatio="xMidYMid meet" xlink:href="' + logo.url + '"/>';
+    }
+    var fs = lg.fs, s = '';
+    if (o.textBg === 'box') {
+      var sw = fs * 0.08;
+      s += '<rect x="' + nf(x + sw / 2) + '" y="' + nf(y + sw / 2) + '" width="' + nf(lg.w - sw) + '" height="' + nf(lg.h - sw) +
+        '" rx="' + nf(fs * 0.22) + '" fill="' + (o.clear ? 'none' : o.bg) + '" stroke="' + o.textColor + '" stroke-width="' + nf(sw) + '"/>';
+    }
+    // 不用 dominant-baseline（有些軟體開 SVG 不認），基線往下 0.36 字高大約就是置中
+    return s + '<text x="' + nf(x + lg.w / 2) + '" y="' + nf(y + lg.h / 2 + fs * 0.36) + '" text-anchor="middle" font-family="' + QR_FONTS[o.font] +
+      '" font-size="' + nf(fs) + '" font-weight="700" fill="' + o.textColor + '"' +
+      (o.textBg === 'stroke' ? ' stroke="' + o.bg + '" stroke-width="' + nf(fs * 0.3) + '" stroke-linejoin="round" paint-order="stroke"' : '') +
+      '>' + xmlEsc(o.text) + '</text>';
+  }
+
+  // 畫進 canvas。white：先鋪底色（JPG、試掃用；透明背景就鋪白色，等於印在白紙上）
+  function qrCanvas(b, size, white) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () {
+        var cv = document.createElement('canvas');
+        cv.width = cv.height = size;
+        var ctx = cv.getContext('2d');
+        if (white) {
+          ctx.fillStyle = b.o.clear ? '#ffffff' : b.o.bg;
+          ctx.fillRect(0, 0, size, size);
+        }
+        ctx.drawImage(img, 0, 0, size, size);
+        var lg = b.lg;
+        if (lg && b.o.logo === 'image' && logo) {
+          var k = size / b.W;
+          ctx.drawImage(logo.img, (lg.x + b.o.quiet) * k, (lg.y + b.o.quiet) * k, lg.w * k, lg.h * k);
+        }
+        resolve(cv);
+      };
+      img.onerror = function () { reject(new Error('QR Code 圖片產生失敗')); };
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(qrSvg(b, { size: size, noImage: true }));
+    });
+  }
+
+  var QR_MIME = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
+  function qrFile(url, o, fmt) {
+    var b = qrBuild(url, o);
+    if (fmt === 'svg') {
+      return Promise.resolve({ ext: 'svg', blob: new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + qrSvg(b, { size: o.size })], { type: 'image/svg+xml' }) });
+    }
+    return qrCanvas(b, o.size, fmt === 'jpg').then(function (cv) {
+      return new Promise(function (resolve, reject) {
+        cv.toBlob(function (blob) {
+          if (!blob) { reject(new Error('QR Code 圖片產生失敗')); return; }
+          // 有些瀏覽器不能輸出 WEBP，會改給 PNG：副檔名照實際的格式
+          resolve({ ext: blob.type === QR_MIME[fmt] ? fmt : 'png', blob: blob });
+        }, QR_MIME[fmt], 0.92);
+      });
+    });
+  }
+
+  function saveBlob(blob, name) {
+    var a = el('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  }
+  function safeName(s) {
+    return String(s).replace(/[\\/:*?"<>|]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 80) || 'QRCode';
+  }
+  function qrBaseName(link) { return safeName(link.title) + '_QRCode'; }
+  function qrFileName() {
+    var v = qrName.value.trim().replace(/\.(png|jpe?g|webp|svg)$/i, '');
+    return v ? safeName(v) : qrName.placeholder;
+  }
+  function qrFail() { toast('QR Code 圖片產生失敗，請再試一次'); }
+
+  /* 顏色對比（WCAG 的相對亮度）：QR 碼要比背景深，對比太低手機會讀不出來 */
+  function lum(hex) {
+    var v = parseInt(hex.slice(1), 16);
+    return [v >> 16 & 255, v >> 8 & 255, v & 255].reduce(function (sum, ch, i) {
+      var x = ch / 255;
+      x = x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+      return sum + x * [0.2126, 0.7152, 0.0722][i];
+    }, 0);
+  }
+  function contrast(a, b) {
+    var x = lum(a), y = lum(b);
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  }
+
+  function qrWarnings(b) {
+    var o = b.o, w = [], paper = o.clear ? '#ffffff' : o.bg;
+    b.notes.forEach(function (t) { w.push(['info', t]); });
+    if (o.logo === 'image' && !logo) w.push(['info', '還沒選 LOGO 圖片']);
+    if (o.logo === 'text' && !o.text) w.push(['info', '還沒填 LOGO 文字']);
+    if (b.lg && (o.ec === 'L' || o.ec === 'M')) w.push(['warn', '放了 LOGO，容錯率建議選 H，比較不會掃不出來']);
+    if (lum(o.fg) > lum(paper)) w.push(['warn', 'QR 碼的顏色比背景淺（反白），有些手機掃不出來']);
+    else if (contrast(o.fg, paper) < 3) w.push(['warn', 'QR 碼和背景的顏色太接近，可能掃不出來']);
+    if (contrast(o.outerColor, paper) < 3 || contrast(o.innerColor, paper) < 3) w.push(['warn', '角落方塊和背景的顏色太接近，可能掃不出來']);
+    if (o.clear) w.push(['info', qrFormat.value === 'jpg' ? 'JPG 沒有透明背景，下載會是白底' : '透明背景：要放在淺色的底上才掃得出來']);
+    if (o.quiet < 2) w.push(['info', '四周留白少於 2 格，放在有顏色或花紋的底上可能掃不出來']);
+    return w;
+  }
+  // 試掃讀不出來時，依目前的設定猜原因、給建議
+  function qrHints(b) {
+    var o = b.o, h = [], paper = o.clear ? '#ffffff' : o.bg;
+    // 「跟點一樣」的角落：圓角點拼起來只有外角微圓，看起來是方形；圓點拼起來是一顆顆的點
+    var dotShape = { square: 'square', rounded: 'square', dot: 'dots' }[o.dot];
+    var outer = o.outer === 'same' ? dotShape : o.outer, inner = o.inner === 'same' ? dotShape : o.inner;
+    if (b.lg) h.push('把 LOGO 縮小或周圍留白調小' + (o.ec !== 'H' ? '、容錯率調成 H' : ''));
+    if (outer === 'dots' || inner === 'dots') {
+      h.push('角落改選方形、圓角或圓環（用圓點拼成的角落不好辨識）');
+    } else if ((outer === 'square' && inner === 'dot') || (outer === 'circle' && inner === 'square')) {
+      // 解碼器會斜著量角落方塊的比例，外框和內框形狀差太多時比例就不對
+      h.push('角落的外框和內框選形狀接近的（例如方形配方形、圓環配圓點）');
+    }
+    if (lum(o.fg) > lum(paper) || contrast(o.fg, paper) < 4.5) h.push('把 QR 碼的顏色加深');
+    if (!h.length) h.push(o.dot !== 'square' ? '把點改回方形' : '容錯率調高');
+    return h.join('；');
+  }
+  function paintMsgs() {
+    qrMsgs.textContent = '';
+    (qrCheckMsg ? [qrCheckMsg] : []).concat(qrWarns).forEach(function (m) { qrMsgs.appendChild(el('li', m[0], m[1])); });
+  }
+
+  /* ---------- 試掃（jsQR） ---------- */
+
+  var jsqr = { state: '', cbs: [] };
+  function loadJsQR(cb) {
+    if (window.jsQR) { cb(true); return; }
+    if (jsqr.state === 'failed') { cb(false); return; }
+    jsqr.cbs.push(cb);
+    if (jsqr.state === 'loading') return;
+    jsqr.state = 'loading';
+    function done() {
+      jsqr.state = window.jsQR ? 'ready' : 'failed';
+      var list = jsqr.cbs;
+      jsqr.cbs = [];
+      list.forEach(function (f) { f(!!window.jsQR); });
+    }
+    var s = document.createElement('script');
+    s.src = JSQR_SRC;
+    s.integrity = JSQR_SRI;
+    s.crossOrigin = 'anonymous';
+    s.async = true;
+    s.onload = done;
+    s.onerror = done;
+    document.head.appendChild(s);
+  }
+
+  function setCheck(token, msg) {
+    if (token !== checkToken) return;   // 已經換成別的樣式了
+    qrCheckMsg = msg;
+    paintMsgs();
+  }
+  function scheduleCheck(b) {
+    clearTimeout(checkTimer);
+    var token = ++checkToken;
+    qrCheckMsg = ['info', '正在用程式試掃…'];
+    checkTimer = setTimeout(function () {
+      loadJsQR(function (ok) {
+        if (!ok) { setCheck(token, ['info', '試掃元件沒有載入（可能沒有網路），請用手機實際掃一次確認']); return; }
+        if (token !== checkToken) return;
+        // 一格 5、8、12px 各讀一次（等於印小、印中、印大）：讀不讀得到常跟大小有關，都讀到才算穩
+        var sizes = [5, 8, 12].map(function (k) { return Math.round(Math.min(1400, Math.max(240, b.W * k))); });
+        Promise.all(sizes.map(function (px) { return qrCanvas(b, px, true); })).then(function (cvs) {
+          if (token !== checkToken) return;
+          var good = 0, wrong = false;
+          cvs.forEach(function (cv) {
+            var px = cv.width, img = cv.getContext('2d').getImageData(0, 0, px, px);
+            var res = window.jsQR(img.data, px, px, { inversionAttempts: 'attemptBoth' });
+            if (res && res.data === b.url) good++;
+            else if (res) wrong = true;
+          });
+          setCheck(token,
+            wrong ? ['warn', '程式試掃讀到的內容和連結不一樣，請用手機實際掃一次確認'] :
+            good === cvs.length ? ['ok', '已用程式試掃：讀得出來，內容和連結一致'] :
+            good ? ['warn', '程式試掃有時讀不出來（不太穩定）。建議' + qrHints(b) + '。改好後再用手機實際掃一次'] :
+            ['warn', '程式試掃讀不出來。建議' + qrHints(b) + '。改好後再用手機實際掃一次']);
+        }).catch(function () {
+          setCheck(token, ['info', '沒辦法試掃，請用手機實際掃一次確認']);
+        });
+      });
+    }, 300);
+  }
+
+  /* ---------- QR Code 畫面 ---------- */
+
+  function matchPreset() {
+    var o = qrOpts();
+    if (o.bg !== '#ffffff') return '';
+    for (var k = 0; k < QR_PRESETS.length; k++) {
+      var p = QR_PRESETS[k];
+      if (PRESET_KEYS.every(function (key) { return o[key] === p[key]; })) return p.id;
+    }
+    return '';
+  }
+  function applyPreset(id) {
+    var p = QR_PRESETS.filter(function (x) { return x.id === id; })[0];
+    if (!p) return;
+    setRadio('qrDot', p.dot);
+    setRadio('qrOuter', p.outer);
+    setRadio('qrInner', p.inner);
+    qrFg.value = p.fg;
+    qrBg.value = '#ffffff';
+    qrOuterColor.value = p.outerColor;
+    qrInnerColor.value = p.innerColor;
+    if (qrTextColor.value === lastFg) qrTextColor.value = p.fg;
+    lastFg = p.fg;
+  }
+  function qrDefaults() {
+    applyPreset('classic');
+    qrClear.checked = false;
+    setRadio('qrLogo', 'none');
+    logoMode = 'none';
+    logo = null;
+    qrText.value = '';
+    qrFont.value = 'sans';
+    qrTextColor.value = '#000000';
+    setRadio('qrTextBg', 'box');
+    qrLogoSize.value = '22';
+    qrLogoMargin.value = '1';
+    qrSize.value = '1024';
+    qrQuiet.value = '2';
+    qrEc.value = 'M';
+    qrVer.value = '0';
+  }
+  function setLogoMode(mode) {
+    if (logoMode === 'none' && mode !== 'none' && (qrEc.value === 'L' || qrEc.value === 'M')) {
+      qrEc.value = 'H';
+      toast('放 LOGO 會蓋掉一些點，容錯率已改成 H');
+    }
+    logoMode = mode;
+  }
+
+  function syncQrControls() {
+    var mode = radioVal('qrLogo');
+    qrImgOpts.hidden = mode !== 'image';
+    qrTextOpts.hidden = mode !== 'text';
+    qrLogoCommon.hidden = mode === 'none';
+    qrLogoMarginOpt.hidden = mode === 'text' && radioVal('qrTextBg') === 'stroke';
+    qrLogoSizeOut.textContent = qrLogoSize.value + '%';
+    qrLogoMarginOut.textContent = qrLogoMargin.value + ' 格';
+    [].forEach.call(qrBox.querySelectorAll('.swatch'), function (sw) {
+      sw.querySelector('code').textContent = sw.querySelector('input').value.toUpperCase();
+    });
+    qrLogoName.textContent = logo ? logo.name : '還沒選圖片';
+    qrRemoveLogo.hidden = !logo;
+    qrPreset.value = matchPreset();
+  }
+
+  function qrRender() {
+    var links = current;
+    qrBox.hidden = !links.length;
+    if (!links.length) { qrBuilt = null; return; }
+    if (qrIdx >= links.length) qrIdx = 0;
+
+    // 多個連結（授權子機構）才出現連結選單和「全部下載」
+    qrPickField.hidden = qrAllBtn.hidden = links.length < 2;
+    if (links.length > 1) {
+      qrPick.textContent = '';
+      links.forEach(function (l, i) { qrPick.appendChild(new Option(l.title + '（' + l.meta + '）', String(i))); });
+      qrPick.value = String(qrIdx);
+      qrAllBtn.textContent = '全部下載（' + links.length + ' 張）';
+    }
+    var link = links[qrIdx];
+    qrName.placeholder = qrBaseName(link);
+    syncQrControls();
+
+    var o = qrOpts(), fail = '';
+    qrPreview.classList.toggle('clear', o.clear);
+    if (!window.qrcode) {
+      fail = 'QR Code 元件沒有載入（需要網路），請重新整理頁面';
+    } else {
+      try { qrBuilt = qrBuild(link.url, o); } catch (e) { fail = '連結太長，做不成 QR Code'; }
+    }
+    qrDlBtn.disabled = qrCopyBtn.disabled = qrAllBtn.disabled = !!fail;
+    if (fail) {
+      qrBuilt = null;
+      qrPreview.textContent = fail;
+      qrMeta.textContent = '';
+      qrWarns = [];
+      qrCheckMsg = null;
+      checkKey = '';
+      paintMsgs();
+      return;
+    }
+
+    var svg = qrSvg(qrBuilt, {}), n = qrBuilt.mx.n;
+    qrPreview.innerHTML = svg;
+    qrMeta.textContent = '第 ' + qrBuilt.mx.ver + ' 版・' + n + ' × ' + n + ' 格・容錯 ' + o.ec;
+    qrWarns = qrWarnings(qrBuilt);
+    if (svg !== checkKey) { checkKey = svg; scheduleCheck(qrBuilt); }   // 畫面有變才重新試掃
+    paintMsgs();
+  }
+
+  function loadLogo(file) {
+    if (!file || !/^image\//.test(file.type)) { toast('請選圖片檔（PNG、JPG、SVG）'); return; }
+    var reader = new FileReader();
+    reader.onerror = function () { toast('讀不到這個檔案'); };
+    reader.onload = function () {
+      var img = new Image();
+      img.onerror = function () { toast('這張圖片打不開，請換成 PNG 或 JPG'); };
+      img.onload = function () {
+        var w = img.naturalWidth || 1, h = img.naturalHeight || 1, big = Math.max(w, h);
+        var l = { url: reader.result, img: img, w: w, h: h, name: file.name };
+        // 太大的點陣圖先縮到 1024px 內，下載的 SVG 才不會太大；SVG 的 LOGO 照原樣
+        if (file.type !== 'image/svg+xml' && big > 1024) {
+          var cv = document.createElement('canvas');
+          cv.width = Math.max(1, Math.round(w * 1024 / big));
+          cv.height = Math.max(1, Math.round(h * 1024 / big));
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          l.url = cv.toDataURL('image/png');
+          l.img = cv;
+          l.w = cv.width;
+          l.h = cv.height;
+        }
+        logo = l;
+        if (radioVal('qrLogo') !== 'image') { setRadio('qrLogo', 'image'); setLogoMode('image'); }
+        qrRender();
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function onQrInput(e) {
+    var t = e.target;
+    if (t === qrName || t === qrLogoFile) return;
+    if (t === qrPick) {
+      qrIdx = +t.value || 0;
+    } else if (t === qrPreset) {
+      applyPreset(t.value);
+    } else if (t === qrFg) {
+      if (qrOuterColor.value === lastFg) qrOuterColor.value = t.value;
+      if (qrInnerColor.value === lastFg) qrInnerColor.value = t.value;
+      if (qrTextColor.value === lastFg) qrTextColor.value = t.value;
+      lastFg = t.value;
+    } else if (t.name === 'qrLogo') {
+      setLogoMode(t.value);
+    }
+    qrRender();
+  }
+  qrBox.addEventListener('input', onQrInput);
+  qrBox.addEventListener('change', onQrInput);
+  qrLogoFile.addEventListener('change', function () {
+    if (qrLogoFile.files[0]) loadLogo(qrLogoFile.files[0]);
+    qrLogoFile.value = '';   // 同一個檔案再選一次也要有反應
+  });
+  qrName.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); actions.qrDownload(); }
+  });
+
+  // 把圖片拖到 QR Code 區塊 = 上傳 LOGO
+  function hasFiles(e) {
+    return e.dataTransfer && [].indexOf.call(e.dataTransfer.types, 'Files') >= 0;
+  }
+  qrBox.addEventListener('dragover', function (e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    qrBox.classList.add('drop');
+  });
+  qrBox.addEventListener('dragleave', function (e) {
+    if (!qrBox.contains(e.relatedTarget)) qrBox.classList.remove('drop');
+  });
+  qrBox.addEventListener('drop', function (e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    qrBox.classList.remove('drop');
+    loadLogo(e.dataTransfer.files[0]);
+  });
+
+  QR_PRESETS.forEach(function (p) { qrPreset.appendChild(new Option(p.name, p.id)); });
+  qrPreset.insertBefore(new Option('自訂', ''), qrPreset.firstChild);
+  qrVer.appendChild(new Option('自動', '0'));
+  for (var qv = 1; qv <= 40; qv++) qrVer.appendChild(new Option('第 ' + qv + ' 版（' + (17 + 4 * qv) + ' × ' + (17 + 4 * qv) + ' 格）', String(qv)));
+  // 連結都是 ASCII；保險起見中文等字元一律用 UTF-8 編碼
+  if (window.qrcode && window.qrcode.stringToBytesFuncs && window.qrcode.stringToBytesFuncs['UTF-8']) {
+    window.qrcode.stringToBytes = window.qrcode.stringToBytesFuncs['UTF-8'];
+  }
+  qrDefaults();
+
   /* ---------- 按鈕 ---------- */
 
   var actions = {
@@ -808,6 +1728,56 @@
     copyAll: function () {
       copyText(current.map(function (l) { return l.title + '（' + l.meta + '）\n' + l.url; }).join('\n\n'),
         '已複製 ' + current.length + ' 個連結');
+    },
+    qrDownload: function () {
+      if (!qrBuilt) return;
+      var fmt = qrFormat.value, name = qrFileName();
+      qrFile(qrBuilt.url, qrBuilt.o, fmt).then(function (f) {
+        saveBlob(f.blob, name + '.' + f.ext);
+        toast(f.ext === fmt ? '已下載 ' + name + '.' + f.ext : '這個瀏覽器不能輸出 ' + fmt.toUpperCase() + '，已改存成 PNG');
+      }, qrFail);
+    },
+    qrCopy: function () {
+      if (!qrBuilt) return;
+      if (!navigator.clipboard || !navigator.clipboard.write || !window.ClipboardItem) {
+        toast('這個瀏覽器不能直接複製圖片，請改用下載');
+        return;
+      }
+      // ClipboardItem 直接給 Promise，Safari 才不會因為等圖片產生而失去「使用者操作」的資格
+      var png = qrFile(qrBuilt.url, qrBuilt.o, 'png').then(function (f) { return f.blob; });
+      navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]).then(function () {
+        toast('已複製 QR Code 圖片（PNG），可以直接貼上');
+      }, function () {
+        toast('複製圖片失敗，請改用下載');
+      });
+    },
+    qrAll: function () {
+      if (!qrBuilt) return;
+      var o = qrBuilt.o, fmt = qrFormat.value, list = current.slice(), used = {}, k = 0;
+      toast('開始下載 ' + list.length + ' 張；瀏覽器問要不要允許下載多個檔案時，請按允許');
+      (function next() {
+        if (k >= list.length) { toast('已下載 ' + list.length + ' 張 QR Code'); return; }
+        var l = list[k++], base = qrBaseName(l), name = base;
+        for (var m = 2; used[name]; m++) name = base + '_' + m;
+        used[name] = true;
+        qrFile(l.url, o, fmt).then(function (f) {
+          saveBlob(f.blob, name + '.' + f.ext);
+          setTimeout(next, 400);
+        }, qrFail);
+      })();
+    },
+    qrReset: function () {
+      qrDefaults();
+      qrRender();
+    },
+    qrPickLogo: function () {
+      qrLogoFile.click();
+    },
+    qrRemoveLogo: function () {
+      logo = null;
+      setRadio('qrLogo', 'none');
+      logoMode = 'none';
+      qrRender();
     }
   };
   document.addEventListener('click', function (e) {
